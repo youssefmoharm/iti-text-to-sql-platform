@@ -1,0 +1,16 @@
+.env
+.git
+__pycache__
+.pytest_cache
+platform.db
+storage/uploads/*
+*.db
+*.zip
+.python-*-installer.exe
+python-install.log
+tests/*_tmp*
+tests/*_test
+tests/final_self_test
+tests/final_submission_tmp
+tests/final_submission_tmp2
+tests/self_test_tmp

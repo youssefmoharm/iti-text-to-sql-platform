@@ -1,0 +1,14 @@
+.env
+__pycache__/
+.pytest_cache/
+*.pyc
+platform.db
+*.db
+.python312/
+.python-*-installer.exe
+python-install.log
+submission-text-to-sql-platform.zip
+tests/*_tmp*/
+tests/final_self_test/
+storage/uploads/*
+!storage/uploads/.gitkeep

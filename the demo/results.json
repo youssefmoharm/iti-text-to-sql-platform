@@ -1,0 +1,64 @@
+[
+  {
+    "message_id": "922e0c37-4888-4c20-8ab7-d07a8c8e6603",
+    "answer": "Approved evidence:\nDatabase result: [{\"total\": 8400000.0}]",
+    "intent": "database",
+    "sources_used": [
+      "database"
+    ],
+    "sql": {
+      "query_execution_id": "9df9e45e-80d2-4691-ac86-d7c82784c95f",
+      "query": "SELECT SUM(\"invoice_value\") AS total FROM \"invoices\" WHERE invoices.tenant_code = 'demo' LIMIT 200",
+      "row_count": 1
+    },
+    "citations": [
+      {
+        "type": "database",
+        "title": "invoices",
+        "page": null
+      }
+    ]
+  },
+  {
+    "message_id": "45a7c729-f901-4a27-a4fd-78602212ca62",
+    "answer": "Approved evidence:\nDocument contract.txt, page None: CONTRACT VALUE AND PAYMENT TERMS The approved contract value for the Cairo expansion project is 9,000,000 EGP. Invoices may be submitted after each completed milestone. The customer must pay an approved invoice within thirty calendar days. The contract may be cancelled with sixty days written notice. Any invoiced amount above the approved contract value requires a signed change order. Source: Demonstration contract, section 4 - Commercial Terms.",
+    "intent": "document",
+    "sources_used": [
+      "documents"
+    ],
+    "sql": null,
+    "citations": [
+      {
+        "type": "document",
+        "title": "contract.txt",
+        "page": null
+      }
+    ]
+  },
+  {
+    "message_id": "9bd3976b-b46d-4d3d-931a-eeb9068fbdb2",
+    "answer": "Approved evidence:\nDatabase result: [{\"total\": 8400000.0}]\nDocument contract.txt, page None: CONTRACT VALUE AND PAYMENT TERMS The approved contract value for the Cairo expansion project is 9,000,000 EGP. Invoices may be submitted after each completed milestone. The customer must pay an approved invoice within thirty calendar days. The contract may be cancelled with sixty days written notice. Any invoiced amount above the approved contract value requires a signed change order. Source: Demonstration contract, section 4 - Commercial Terms.",
+    "intent": "hybrid",
+    "sources_used": [
+      "database",
+      "documents"
+    ],
+    "sql": {
+      "query_execution_id": "0d78dddd-aab3-49d3-be45-1094384fa7db",
+      "query": "SELECT SUM(\"invoice_value\") AS total FROM \"invoices\" WHERE invoices.tenant_code = 'demo' LIMIT 200",
+      "row_count": 1
+    },
+    "citations": [
+      {
+        "type": "database",
+        "title": "invoices",
+        "page": null
+      },
+      {
+        "type": "document",
+        "title": "contract.txt",
+        "page": null
+      }
+    ]
+  }
+]

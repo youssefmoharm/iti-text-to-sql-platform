@@ -1,0 +1,100 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: platform
+      POSTGRES_USER: platform
+      POSTGRES_PASSWORD: platform
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U platform -d platform"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  business-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: business
+      POSTGRES_USER: business_owner
+      POSTGRES_PASSWORD: local_owner_password
+    volumes:
+      - business_data:/var/lib/postgresql/data
+      - ./demo/init-business.sql:/docker-entrypoint-initdb.d/01-business.sql:ro
+    ports:
+      - "127.0.0.1:5434:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U business_owner -d business"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["local-ai"]
+    volumes:
+      - ollama_data:/root/.ollama
+  ollama-pull:
+    image: curlimages/curl:latest
+    profiles: ["local-ai"]
+    depends_on: [ollama]
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["until curl -s http://ollama:11434/api/tags >/dev/null; do sleep 2; done; curl -s http://ollama:11434/api/pull -d '{\"name\":\"llama3.2:3b\",\"stream\":false}'"]
+  redis:
+    image: redis:7-alpine
+    profiles: ["production"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  minio:
+    image: minio/minio:latest
+    profiles: ["production"]
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin-change-me
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    volumes: ["minio_data:/data"]
+  worker:
+    build: .
+    profiles: ["production"]
+    env_file: .env
+    command: celery -A app.worker.celery worker --loglevel=INFO
+    volumes:
+      - uploads:/app/storage/uploads
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+  prometheus:
+    image: prom/prometheus:latest
+    profiles: ["observability"]
+    volumes: ["./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+  grafana:
+    image: grafana/grafana:latest
+    profiles: ["observability"]
+    ports: ["127.0.0.1:3001:3000"]
+    volumes: ["grafana_data:/var/lib/grafana"]
+  api:
+    build: .
+    env_file: .env
+    ports: ["8000:8000"]
+    volumes:
+      - uploads:/app/storage/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      business-db:
+        condition: service_healthy
+volumes:
+  postgres_data:
+  business_data:
+  ollama_data:
+  minio_data:
+  grafana_data:
+  uploads:
