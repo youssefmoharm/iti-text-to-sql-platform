@@ -67,25 +67,43 @@ def validate_sql(sql:str, allowed:dict, row_filters:dict|None=None, max_rows:int
     stars=list(tree.find_all(exp.Star))
     if any(not isinstance(star.parent,exp.Count) for star in stars): raise UnsafeSQL("Wildcard columns are forbidden; select permitted columns explicitly")
     aliases={t.alias_or_name:t.name for t in tree.find_all(exp.Table)}
+    # Resolve unqualified columns only against tables this query actually uses;
+    # otherwise a column name shared with any other permitted table looked ambiguous.
+    in_query={t:cols for t,cols in allowed.items() if t in tables}
     rules=column_rules or {}
     for col in tree.find_all(exp.Column):
-        sources=_column_sources(col,aliases,allowed)
+        sources=_column_sources(col,aliases,in_query)
         if not sources: raise UnsafeSQL(f"Unauthorized column: {col.sql()}")
         if len(sources)>1 and not col.table: raise UnsafeSQL(f"Ambiguous unqualified column: {col.name}")
         for source in sources:
             policy=rules.get(source,{}).get(col.name,{"can_filter":True,"can_aggregate":True})
             if col.find_ancestor(exp.Where,exp.Having,exp.Join) and not policy.get("can_filter",True): raise UnsafeSQL(f"Column cannot be used for filtering: {source}.{col.name}")
             if col.find_ancestor(exp.AggFunc) and not policy.get("can_aggregate",True): raise UnsafeSQL(f"Column cannot be aggregated: {source}.{col.name}")
-    dangerous={"pg_read_file","pg_read_binary_file","pg_ls_dir","pg_stat_file","lo_import","lo_export","dblink","pg_sleep","current_setting","set_config"}
+    dangerous={"pg_read_file","pg_read_binary_file","pg_ls_dir","pg_stat_file","lo_import","lo_export","lo_get","dblink","pg_sleep","current_setting","set_config",
+               "query_to_xml","query_to_xml_and_xmlschema","cursor_to_xml","table_to_xml","database_to_xml","schema_to_xml","pg_terminate_backend","pg_cancel_backend"}
     used={f.name.lower() for f in tree.find_all(exp.Func) if getattr(f,"name",None)}
     if used & dangerous: raise UnsafeSQL(f"Administrative functions are forbidden: {sorted(used & dangerous)}")
+    # Functions sqlglot does not recognise (exp.Anonymous) are rejected unless explicitly
+    # allowed: several Postgres functions (e.g. query_to_xml) run a SQL *string* that would
+    # bypass every table, column and row-filter check above.
+    safe_anonymous={"date_part","to_char","initcap","split_part","age","nullif","greatest","least"}
+    unknown={f.name.lower() for f in tree.find_all(exp.Anonymous)}-safe_anonymous
+    if unknown: raise UnsafeSQL(f"Functions not on the allowlist: {sorted(unknown)}")
     filters=row_filters or {}
     for table, values in filters.items():
-        if table in tables:
-            for column,value in values.items():
-                if column not in allowed.get(table,[]): raise UnsafeSQL(f"Invalid row-filter column: {table}.{column}")
-                condition=exp.EQ(this=exp.column(column,table=table),expression=exp.convert(value))
-                tree=tree.where(condition)
+        for column in values:
+            if table in tables and column not in allowed.get(table,[]): raise UnsafeSQL(f"Invalid row-filter column: {table}.{column}")
+    # Inject each mandatory row filter into the SELECT that directly reads the table,
+    # using that SELECT's alias. Adding it only to the outermost query let UNION
+    # branches and subqueries read other tenants' rows (or broke aliased joins).
+    for table_node in list(tree.find_all(exp.Table)):
+        values=filters.get(table_node.name)
+        if not values: continue
+        scope=table_node.find_ancestor(exp.Select)
+        if scope is None: raise UnsafeSQL(f"Cannot apply row filter for {table_node.name}")
+        ref=table_node.alias_or_name
+        for column,value in values.items():
+            scope.where(exp.EQ(this=exp.column(column,table=ref),expression=exp.convert(value)),copy=False)
     limit=max_rows or settings.sql_max_rows
     if not tree.args.get("limit"): tree=tree.limit(limit)
     else:

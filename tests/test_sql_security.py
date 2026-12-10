@@ -87,3 +87,68 @@ def test_classifier_modes_and_local_retrieval():
     related = local_embedding("approved contract value")
     unrelated = local_embedding("database invoice status")
     assert similarity(query, related) > similarity(query, unrelated)
+
+
+MULTI = {"customers": ["id", "name", "tenant_code"], "orders": ["id", "customer_id", "total", "tenant_code"]}
+FILTERS = {"customers": {"tenant_code": "demo"}, "orders": {"tenant_code": "demo"}}
+
+
+def test_union_branches_each_get_the_row_filter():
+    # Regression: the filter was added to the last branch only, so the first
+    # branch of a UNION returned every tenant's rows.
+    sql, _ = validate_sql("SELECT name FROM customers UNION SELECT name FROM customers", MULTI, FILTERS)
+    assert sql.count("customers.tenant_code = 'demo'") == 2
+
+
+def test_subqueries_are_filtered_in_their_own_scope():
+    sql, _ = validate_sql(
+        "SELECT name FROM customers WHERE customers.id IN (SELECT customer_id FROM orders)", MULTI, FILTERS
+    )
+    assert "FROM orders WHERE orders.tenant_code = 'demo'" in sql
+    assert "AND customers.tenant_code = 'demo'" in sql
+
+    sql, _ = validate_sql("SELECT name FROM (SELECT name, tenant_code FROM customers) AS s", MULTI, FILTERS)
+    assert "FROM customers WHERE customers.tenant_code = 'demo'" in sql
+
+
+def test_row_filter_uses_table_alias():
+    # Regression: "customers.tenant_code" on a table aliased "c" is invalid in Postgres.
+    sql, _ = validate_sql(
+        "SELECT c.name, o.total FROM customers c JOIN orders o ON o.customer_id = c.id", MULTI, FILTERS
+    )
+    assert "c.tenant_code = 'demo'" in sql and "o.tenant_code = 'demo'" in sql
+
+
+def test_or_cannot_escape_the_row_filter():
+    sql, _ = validate_sql("SELECT name FROM customers WHERE customers.tenant_code = 'other' OR 1 = 1", MULTI, FILTERS)
+    assert "(customers.tenant_code = 'other' OR 1 = 1) AND customers.tenant_code = 'demo'" in sql
+
+
+def test_unqualified_column_only_ambiguous_within_query_tables():
+    # Regression: tenant_code also exists on orders, which this query does not use.
+    sql, _ = validate_sql("SELECT name FROM customers WHERE tenant_code = 'demo'", MULTI)
+    assert "tenant_code" in sql
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT query_to_xml('select * from pg_shadow', true, true, '') FROM customers",
+        "SELECT lo_get(1) FROM customers",
+        "SELECT some_unknown_function(name) FROM customers",
+    ],
+)
+def test_functions_that_run_sql_strings_are_rejected(sql):
+    with pytest.raises(UnsafeSQL):
+        validate_sql(sql, MULTI, FILTERS)
+
+
+def test_default_jwt_secret_refused_in_production(monkeypatch):
+    from pydantic import ValidationError
+
+    from app.config import Settings
+
+    monkeypatch.delenv("JWT_SECRET", raising=False)
+    with pytest.raises(ValidationError, match="JWT_SECRET"):
+        Settings(environment="production", _env_file=None)
+    assert Settings(environment="production", jwt_secret="x" * 40, _env_file=None).environment == "production"
