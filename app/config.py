@@ -1,14 +1,17 @@
 from functools import lru_cache
 from pathlib import Path
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEFAULT_JWT_SECRET = "development-only-secret-change-me-123456"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
     app_name: str = "Multi-Tenant Text-to-SQL and Document Chat"
     environment: str = "development"
     database_url: str = "sqlite:///./platform.db"
-    jwt_secret: str = "development-only-secret-change-me-123456"
+    jwt_secret: str = DEFAULT_JWT_SECRET
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 7
@@ -38,6 +41,15 @@ class Settings(BaseSettings):
     @classmethod
     def parse_origins(cls, value):
         return [x.strip() for x in value.split(",")] if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def require_real_secrets_outside_dev(self):
+        # Tokens and stored database passwords are derived from jwt_secret when no
+        # encryption_key is set, so the public default must never reach production.
+        if self.environment not in {"development", "test"}:
+            if self.jwt_secret == DEFAULT_JWT_SECRET or len(self.jwt_secret) < 32:
+                raise ValueError("Set JWT_SECRET to a random value of at least 32 characters outside development")
+        return self
 
 @lru_cache
 def get_settings() -> Settings:

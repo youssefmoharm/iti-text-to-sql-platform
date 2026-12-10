@@ -1,5 +1,7 @@
 # Multi-Tenant Text-to-SQL and Document Chat Platform
 
+[![CI](https://github.com/youssefmoharm/iti-text-to-sql-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/youssefmoharm/iti-text-to-sql-platform/actions/workflows/ci.yml)
+
 A secure FastAPI backend that connects to tenant-owned PostgreSQL databases at runtime, discovers schemas, generates and validates read-only SQL, indexes uploaded documents, and answers database, document, or hybrid questions with traceable citations.
 
 ## Architecture
@@ -277,3 +279,15 @@ PostgreSQL is the fully implemented runtime database adapter. The interface and 
 ## References
 
 This implementation follows the supplied assignment specification and uses the public documentation of FastAPI, SQLAlchemy, Alembic, SQLGlot, PostgreSQL, pgvector, Pydantic, and the listed parser libraries. No third-party project implementation was copied.
+
+## SQL guard hardening
+
+The validator in `app/services/core.py` was tightened after a review (each case has a regression test in `tests/test_sql_security.py`):
+
+- **Row filters are injected into every SELECT that reads a filtered table**, using that SELECT's alias. Previously the filter was appended to the outermost query only, so the first branch of a `UNION` returned other tenants' rows, and aliased joins or filtered subqueries produced invalid SQL.
+- **Functions that execute SQL strings are blocked.** `query_to_xml('select ...')` and similar functions would run arbitrary SQL inside the database, bypassing table, column and row checks. Known-dangerous functions are denied and any function sqlglot does not recognise must be on a short allowlist.
+- **Unqualified columns are resolved against the tables in the query**, not every permitted table, so `SELECT name FROM customers WHERE tenant_code = 'demo'` is no longer rejected as ambiguous just because another table also has `tenant_code`.
+- **The default JWT secret is refused outside development.** It also derives the key that encrypts stored database passwords when `ENCRYPTION_KEY` is unset.
+
+The database-level read-only login used by the demo remains the second line of defence.
+
