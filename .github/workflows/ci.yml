@@ -22,16 +22,9 @@ jobs:
 
   postgres-integration:
     # Runs the migration and the real demo flow against PostgreSQL + pgvector.
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: pgvector/pgvector:pg17
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: demo
-        ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    # Uses the runner's own PostgreSQL instead of a Docker Hub image, so the job
+    # does not depend on anonymous Docker Hub pulls (which get rate limited).
+    runs-on: ubuntu-24.04
     env:
       PGPASSWORD: postgres
     steps:
@@ -40,6 +33,13 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+      - name: Start PostgreSQL 16 with pgvector
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-16-pgvector
+          sudo systemctl start postgresql
+          sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'postgres';"
+          sudo -u postgres createdb demo
       - run: pip install -r requirements.txt
       - name: Create schemas and roles like the hosted demo
         run: |
