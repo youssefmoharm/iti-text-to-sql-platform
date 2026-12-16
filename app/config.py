@@ -1,7 +1,8 @@
 from functools import lru_cache
 from pathlib import Path
 from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from typing import Annotated
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -33,11 +34,32 @@ class Settings(BaseSettings):
     sql_max_rows: int = 200
     sql_max_result_bytes: int = 1048576
     sql_timeout_ms: int = 10000
-    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
-    @field_validator("cors_origins", mode="before")
+    # Public demo mode: exposes POST /api/demo/session, which signs visitors in as a
+    # read-only viewer of a pre-seeded tenant. Admin endpoints stay unreachable.
+    demo_mode: bool = False
+    demo_tenant_code: str = "demo"
+    demo_viewer_email: str = "viewer@demo.local"
+    demo_source_host: str | None = None
+    demo_source_port: int = 5432
+    demo_source_database: str = "business"
+    demo_source_username: str = "chat_readonly"
+    demo_source_password: str | None = None
+    demo_source_ssl: bool = False
+    demo_source_schemas: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    demo_documents_directory: Path = Path("demo/documents")
+    demo_chat_limit_per_minute: int = 20
+    database_pool: str = "queue"
+    cors_origins: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["http://localhost:3000"])
+    @field_validator("cors_origins","demo_source_schemas", mode="before")
     @classmethod
     def parse_origins(cls, value):
-        return [x.strip() for x in value.split(",")] if isinstance(value, str) else value
+        if isinstance(value, str):
+            value = value.strip()
+            if value.startswith("["):
+                import json
+                return json.loads(value)
+            return [x.strip() for x in value.split(",") if x.strip()]
+        return value
 
 @lru_cache
 def get_settings() -> Settings:

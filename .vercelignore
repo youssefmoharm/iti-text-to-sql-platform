@@ -1,0 +1,8 @@
+tests/
+docs/
+monitoring/
+storage/
+scripts/
+*.pdf
+*.db
+.env

@@ -1,9 +1,9 @@
 from pathlib import Path
-import boto3
 from app.config import get_settings
 
 settings=get_settings()
 def _s3():
+    import boto3  # imported lazily: only needed when STORAGE_BACKEND=s3
     return boto3.client("s3",endpoint_url=settings.s3_endpoint_url,aws_access_key_id=settings.s3_access_key,aws_secret_access_key=settings.s3_secret_key,region_name=settings.s3_region)
 def ensure_bucket():
     if settings.storage_backend!="s3": return

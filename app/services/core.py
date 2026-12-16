@@ -15,23 +15,24 @@ settings=get_settings()
 class UnsafeSQL(ValueError): pass
 class ResultTooLarge(ValueError): pass
 def pg_kwargs(c:DatabaseConnection):
-    return {"host":c.host,"port":c.port,"dbname":c.database_name,"user":c.username,"password":decrypt(c.encrypted_password),"sslmode":"require" if c.ssl_enabled else "prefer","connect_timeout":5}
+    return {"host":c.host,"port":c.port,"dbname":c.database_name,"user":c.username,"password":decrypt(c.encrypted_password),"sslmode":"require" if c.ssl_enabled else "prefer","connect_timeout":5,"prepare_threshold":None}
 def test_connection(c):
     with psycopg.connect(**pg_kwargs(c)) as conn:
         with conn.cursor() as cur: cur.execute("SELECT current_database(), current_user"); return cur.fetchone()
 def discover(c):
     q="""SELECT c.table_schema,c.table_name,t.table_type,c.column_name,c.data_type,c.ordinal_position,c.is_nullable
     FROM information_schema.columns c JOIN information_schema.tables t USING(table_schema,table_name)
-    WHERE c.table_schema NOT IN ('pg_catalog','information_schema') ORDER BY 1,2,6"""
+    WHERE c.table_schema NOT IN ('pg_catalog','information_schema') AND (%(schemas)s::text[] IS NULL OR c.table_schema = ANY(%(schemas)s::text[])) ORDER BY 1,2,6"""
     key_q="""SELECT tc.table_schema,tc.table_name,kcu.column_name,tc.constraint_type,
     ccu.table_schema,ccu.table_name,ccu.column_name
     FROM information_schema.table_constraints tc
     JOIN information_schema.key_column_usage kcu ON tc.constraint_name=kcu.constraint_name AND tc.table_schema=kcu.table_schema
     LEFT JOIN information_schema.constraint_column_usage ccu ON tc.constraint_name=ccu.constraint_name AND tc.table_schema=ccu.table_schema
-    WHERE tc.constraint_type IN ('PRIMARY KEY','FOREIGN KEY') AND tc.table_schema NOT IN ('pg_catalog','information_schema')"""
+    WHERE tc.constraint_type IN ('PRIMARY KEY','FOREIGN KEY') AND tc.table_schema NOT IN ('pg_catalog','information_schema') AND (%(schemas)s::text[] IS NULL OR tc.table_schema = ANY(%(schemas)s::text[]))"""
     with psycopg.connect(**pg_kwargs(c)) as conn:
         with conn.cursor() as cur:
-            cur.execute(q); columns=cur.fetchall(); cur.execute(key_q); keys=cur.fetchall(); return {"columns":columns,"keys":keys}
+            params={"schemas":list((c.connection_options or {}).get("schemas") or []) or None}
+            cur.execute(q,params); columns=cur.fetchall(); cur.execute(key_q,params); keys=cur.fetchall(); return {"columns":columns,"keys":keys}
 def _column_sources(col,aliases,allowed):
     if col.table:
         source=aliases.get(col.table,col.table)
@@ -60,16 +61,23 @@ def validate_sql(sql:str, allowed:dict, row_filters:dict|None=None, max_rows:int
     if not isinstance(tree,(exp.Select,exp.Union,exp.Subquery)) and not tree.find(exp.Select): raise UnsafeSQL("Only read-only SELECT/WITH queries are allowed")
     forbidden=(exp.Insert,exp.Update,exp.Delete,exp.Create,exp.Drop,exp.Alter,exp.Command,exp.Merge)
     if any(tree.find(x) for x in forbidden): raise UnsafeSQL("Destructive or administrative SQL is forbidden")
-    tables={t.name for t in tree.find_all(exp.Table)}
+    ctes={c.alias_or_name for c in tree.find_all(exp.CTE)}
+    if ctes & set(allowed): raise UnsafeSQL("CTE names may not shadow permitted tables")
+    tables={t.name for t in tree.find_all(exp.Table) if t.name not in ctes}
     if any((t.db or "").lower() in {"pg_catalog","information_schema"} for t in tree.find_all(exp.Table)): raise UnsafeSQL("System schemas are forbidden")
     missing=tables-set(allowed)
     if missing: raise UnsafeSQL(f"Unauthorized tables: {sorted(missing)}")
     stars=list(tree.find_all(exp.Star))
     if any(not isinstance(star.parent,exp.Count) for star in stars): raise UnsafeSQL("Wildcard columns are forbidden; select permitted columns explicitly")
-    aliases={t.alias_or_name:t.name for t in tree.find_all(exp.Table)}
+    table_nodes=list(tree.find_all(exp.Table)); aliases={t.alias_or_name:t.name for t in table_nodes}
     rules=column_rules or {}
+    output_aliases={a.alias for a in tree.find_all(exp.Alias) if a.alias}
     for col in tree.find_all(exp.Column):
-        sources=_column_sources(col,aliases,allowed)
+        scope=col.find_ancestor(exp.Select)
+        scope_tables={t.name for t in table_nodes if t.name in tables and t.find_ancestor(exp.Select) is scope}
+        sources=_column_sources(col,aliases,{t:allowed[t] for t in scope_tables}) if not col.table else []
+        if not sources: sources=_column_sources(col,aliases,{t:allowed[t] for t in tables})
+        if not sources and not col.table and col.name in output_aliases and col.find_ancestor(exp.Order,exp.Group,exp.Having): continue
         if not sources: raise UnsafeSQL(f"Unauthorized column: {col.sql()}")
         if len(sources)>1 and not col.table: raise UnsafeSQL(f"Ambiguous unqualified column: {col.name}")
         for source in sources:
@@ -80,12 +88,17 @@ def validate_sql(sql:str, allowed:dict, row_filters:dict|None=None, max_rows:int
     used={f.name.lower() for f in tree.find_all(exp.Func) if getattr(f,"name",None)}
     if used & dangerous: raise UnsafeSQL(f"Administrative functions are forbidden: {sorted(used & dangerous)}")
     filters=row_filters or {}
-    for table, values in filters.items():
-        if table in tables:
-            for column,value in values.items():
-                if column not in allowed.get(table,[]): raise UnsafeSQL(f"Invalid row-filter column: {table}.{column}")
-                condition=exp.EQ(this=exp.column(column,table=table),expression=exp.convert(value))
-                tree=tree.where(condition)
+    # Inject mandatory row filters into every SELECT scope that reads a filtered table.
+    # The table's alias is used as qualifier so aliased tables, joins, subqueries and
+    # UNION branches are all constrained, not only the outermost query.
+    for table_node in list(tree.find_all(exp.Table)):
+        values=filters.get(table_node.name)
+        if not values or table_node.name in ctes: continue
+        scope=table_node.find_ancestor(exp.Select)
+        if scope is None: raise UnsafeSQL("Could not determine where to apply row filters")
+        for column,value in values.items():
+            if column not in allowed.get(table_node.name,[]): raise UnsafeSQL(f"Invalid row-filter column: {table_node.name}.{column}")
+            scope.where(exp.EQ(this=exp.column(column,table=table_node.alias_or_name),expression=exp.convert(value)),copy=False)
     limit=max_rows or settings.sql_max_rows
     if not tree.args.get("limit"): tree=tree.limit(limit)
     else:
@@ -148,7 +161,7 @@ def embedding(text):
     return vector
 def similarity(a,b): return sum(x*y for x,y in zip(a,b))
 def classify(message,has_db,has_docs):
-    m=message.lower(); doc=any(x in m for x in ["document","file","contract","pdf","uploaded","policy"]); db=any(x in m for x in ["total","average","count","database","sales","invoice","customer","orders"])
+    m=message.lower(); doc=any(x in m for x in ["document","file","contract","pdf","uploaded","policy","forecast","terms","clause","notice","penalty","agreement","according to"]); db=any(x in m for x in ["total","average","count","database","sales","invoice","customer","orders"])
     if len(m.split())<6 and any(x in m for x in ["what about","and that","last year","those ones","it?"]): return "clarification"
     if (doc and db) or (has_db and has_docs and any(x in m for x in ["compare","combine","versus","with the"])): return "hybrid"
     if doc or (has_docs and not has_db): return "document"
@@ -186,10 +199,87 @@ def generate_sql(question,schema):
         parsed=json_object(answer); sql=parsed.get("sql")
         if not isinstance(sql,str) or not sql.strip(): raise ValueError("Model JSON is missing sql")
         return sql.strip()
-    words=set(re.findall(r"\w+",question.lower()))
-    table=next((t for t in schema if t.lower() in words or t.lower().rstrip("s") in words),next(iter(schema),None))
-    if not table: raise ValueError("No permitted tables")
-    cols=schema[table]; numeric=next((c for c in cols if any(x in c.lower() for x in ["amount","total","value","price"])),None)
-    if "count" in question.lower(): return f'SELECT COUNT(*) AS count FROM "{table}"'
-    if numeric and any(x in question.lower() for x in ["total","sum"]): return f'SELECT SUM("{numeric}") AS total FROM "{table}"'
-    return f'SELECT {", ".join(chr(34)+c+chr(34) for c in cols[:8])} FROM "{table}"'
+    return fallback_sql(question,schema)
+
+NUMERIC_HINTS=("amount","total","value","price","revenue","quantity","cost","balance","score")
+STATUS_WORDS={"paid","pending","approved","completed","cancelled","canceled","shipped","overdue","open","closed","active","draft"}
+def _singular(word:str)->str:
+    return word[:-3]+"y" if word.endswith("ies") else word[:-1] if word.endswith("s") and not word.endswith("ss") else word
+def _q(table:str,column:str)->str: return f'"{table}"."{column}"'
+def fallback_sql(question:str,schema:dict)->str:
+    """Deterministic, offline NL-to-SQL used when no LLM is configured.
+
+    It understands counts, totals, averages, minimum/maximum, "by <column>" grouping
+    (following a foreign key such as customer_id when needed), "top N" ranking and
+    common status words. Everything it produces still goes through validate_sql."""
+    if not schema: raise ValueError("No permitted tables")
+    text=question.lower(); words=re.findall(r"[a-z_]+|\d+",text); singular={_singular(w) for w in words}|set(words)
+    def mentions(name:str)->bool:
+        name=name.lower(); return name in singular or _singular(name) in singular or name.replace("_"," ") in text
+    measure_words=set(NUMERIC_HINTS)
+    table=next((t for t in schema if mentions(t) and any(mentions(c) or c.split("_")[-1] in singular for c in schema[t] if any(h in c for h in NUMERIC_HINTS))),None)
+    table=table or next((t for t in schema if mentions(t)),None)
+    table=table or next((t for t in schema if any(mentions(c) for c in schema[t] if c not in {"id","tenant_code"})),None) or next(iter(schema))
+    cols=schema[table]
+    numeric=[c for c in cols if any(h in c.lower() for h in NUMERIC_HINTS)]
+    measure=next((c for c in numeric if mentions(c) or any(part in singular for part in c.lower().split("_") if part in measure_words)),numeric[0] if numeric else None)
+    agg=None
+    if re.search(r"\b(how many|count|number of)\b",text): agg="COUNT"
+    elif re.search(r"\b(average|avg|mean)\b",text): agg="AVG"
+    elif re.search(r"\b(total|sum|revenue|overall)\b",text): agg="SUM"
+    elif re.search(r"\b(max|maximum|highest|largest|biggest)\b",text): agg="MAX"
+    elif re.search(r"\b(min|minimum|lowest|smallest)\b",text): agg="MIN"
+    top=re.search(r"\btop\s+(\d+)",text); top_n=int(top.group(1)) if top else None
+    if top_n and not agg: agg="SUM" if measure else "COUNT"
+    group_col=None; join=None
+    group_match=re.search(r"\b(?:by|per|for each|each|grouped by)\s+([a-z_]+)",text)
+    candidates=[group_match.group(1)] if group_match else []
+    if top_n: candidates+= [w for w in words if w not in {"top"}]
+    for word in candidates:
+        w=_singular(word)
+        own=next((c for c in cols if c.lower() in {word,w} and c!=measure),None)
+        if own: group_col=_q(table,own); break
+        for other,other_cols in schema.items():
+            if other==table: continue
+            fk=f"{_singular(other)}_id"
+            if fk not in cols or "id" not in other_cols: continue
+            label=next((c for c in other_cols if c.lower() in {word,w}),None)
+            if not label and w in {other.lower(),_singular(other.lower())}: label=next((c for c in other_cols if c in {"name","title","label"}),None)
+            if label:
+                join=f' JOIN "{other}" ON {_q(other,"id")} = {_q(table,fk)}'; group_col=_q(other,label); break
+        if group_col: break
+    where=""
+    nouns={table.lower(),_singular(table.lower())}
+    status=next((w for i,w in enumerate(words) if w in STATUS_WORDS and ((i+1<len(words) and words[i+1] in nouns) or (i>0 and words[i-1] in {"status","are","is","were"}))),None)
+    if status and "status" in cols: where=f" WHERE {_q(table,'status')} = '{status}'"
+    if agg=="COUNT": metric="COUNT(*)"; alias="count"
+    elif agg and measure: metric=f"{agg}({_q(table,measure)})"; alias=f"{ {'SUM':'total','AVG':'average','MAX':'max','MIN':'min'}[agg]}_{measure}"
+    else: metric=None; alias=None
+    if metric and group_col:
+        order=f" ORDER BY {alias} DESC"+(f" LIMIT {top_n}" if top_n else "")
+        return f"SELECT {group_col}, {metric} AS {alias} FROM \"{table}\"{join or ''}{where} GROUP BY {group_col}{order}"
+    if metric: return f"SELECT {metric} AS {alias} FROM \"{table}\"{where}"
+    visible=[c for c in cols if c!="tenant_code"][:8] or cols[:8]
+    order=f" ORDER BY {_q(table,measure)} DESC" if measure and re.search(r"\b(largest|biggest|highest|top)\b",text) else ""
+    return f"SELECT {', '.join(_q(table,c) for c in visible)} FROM \"{table}\"{where}{order}"
+
+def _fmt(value):
+    if isinstance(value,float) and value.is_integer(): value=int(value)
+    if isinstance(value,int) and not isinstance(value,bool): return f"{value:,}"
+    if isinstance(value,float): return f"{value:,.2f}"
+    return str(value)
+def _label(column:str)->str: return column.replace("_"," ").strip().capitalize()
+def summarize_rows(rows:list[dict])->str:
+    if not rows: return "The query ran successfully but returned no matching rows."
+    if len(rows)==1 and len(rows[0])==1:
+        (column,value),=rows[0].items(); return f"{_label(column)}: {_fmt(value)}."
+    if len(rows[0])==2:
+        lines=[f"- {_fmt(a)}: {_fmt(b)}" for a,b in (tuple(r.values()) for r in rows[:10])]
+        return f"Found {len(rows)} result{'s' if len(rows)!=1 else ''}:\n"+"\n".join(lines)
+    return f"Found {len(rows)} row{'s' if len(rows)!=1 else ''}. The full result is shown in the table below."
+def best_passage(question:str,content:str,limit:int=2)->str:
+    sentences=[re.sub(r"^(?:[A-Z]{2,}\s+)+(?=[A-Z][a-z])","",x.strip()) for x in re.split(r"(?<=[.!?])\s+|\n+",content) if x.strip()]
+    if not sentences: return content[:400]
+    q={_singular(w) for w in re.findall(r"\w+",question.lower()) if len(w)>2}
+    scored=sorted(range(len(sentences)),key=lambda i:-len(q & {_singular(w) for w in re.findall(r"\w+",sentences[i].lower())}))
+    keep=sorted(scored[:limit]); return " ".join(sentences[i] for i in keep)

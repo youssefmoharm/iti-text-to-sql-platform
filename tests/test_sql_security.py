@@ -87,3 +87,44 @@ def test_classifier_modes_and_local_retrieval():
     related = local_embedding("approved contract value")
     unrelated = local_embedding("database invoice status")
     assert similarity(query, related) > similarity(query, unrelated)
+
+
+JOINED = {
+    "invoices": ["id", "tenant_code", "customer_id", "invoice_value", "status"],
+    "customers": ["id", "tenant_code", "name", "country"],
+}
+TENANT_FILTERS = {"invoices": {"tenant_code": "demo"}, "customers": {"tenant_code": "demo"}}
+
+
+def test_row_filters_use_table_aliases_in_joins():
+    sql, tables = validate_sql(
+        "SELECT c.name, SUM(i.invoice_value) AS total FROM invoices AS i JOIN customers AS c ON c.id = i.customer_id "
+        "WHERE i.status = 'paid' OR i.status = 'approved' GROUP BY c.name ORDER BY total DESC",
+        JOINED,
+        row_filters=TENANT_FILTERS,
+    )
+    assert tables == ["customers", "invoices"]
+    assert "i.tenant_code = 'demo'" in sql and "c.tenant_code = 'demo'" in sql
+    # The OR from the model must stay grouped so it cannot bypass the tenant filter.
+    assert "(i.status = 'paid' OR i.status = 'approved')" in sql
+
+
+def test_row_filters_reach_subqueries_and_union_branches():
+    sql, _ = validate_sql(
+        "SELECT name FROM customers WHERE id IN (SELECT customer_id FROM invoices)", JOINED, row_filters=TENANT_FILTERS
+    )
+    assert "FROM invoices WHERE invoices.tenant_code = 'demo'" in sql
+    assert "customers.tenant_code = 'demo'" in sql
+
+    sql, _ = validate_sql("SELECT id FROM invoices UNION SELECT id FROM customers", JOINED, row_filters=TENANT_FILTERS)
+    assert sql.count("tenant_code = 'demo'") == 2
+
+
+def test_cte_cannot_shadow_a_permitted_table():
+    with pytest.raises(UnsafeSQL, match="shadow"):
+        validate_sql("WITH invoices AS (SELECT id FROM customers) SELECT id FROM invoices", JOINED)
+
+
+def test_unknown_alias_in_where_is_still_rejected():
+    with pytest.raises(UnsafeSQL):
+        validate_sql("SELECT SUM(invoice_value) AS secret_total FROM invoices WHERE secret_total > 1", JOINED)
