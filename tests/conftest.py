@@ -7,6 +7,7 @@ os.environ["LLM_BASE_URL"] = ""
 os.environ["LLM_MODEL"] = ""
 os.environ["EMBEDDING_BASE_URL"] = ""
 os.environ["EMBEDDING_MODEL"] = ""
+os.environ["DEMO_MODE"] = "false"
 
 import pytest
 from fastapi.testclient import TestClient

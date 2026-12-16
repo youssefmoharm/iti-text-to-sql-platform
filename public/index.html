@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>text2sql workbench</title>
+  <meta name="description" content="Natural-language queries over a multi-tenant PostgreSQL database and a document store, with the generated SQL shown for every answer.">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <span class="wordmark">text2sql</span>
+    <span id="session-label" class="session-label">not connected</span>
+    <nav class="bar-links" aria-label="Links">
+      <a href="/docs" target="_blank" rel="noopener">API</a>
+      <a href="https://github.com/youssefmoharm/iti-text-to-sql-platform" target="_blank" rel="noopener">Source</a>
+      <button type="button" id="sign-out" class="linkish" hidden>Sign out</button>
+    </nav>
+  </header>
+
+  <div class="layout">
+    <aside class="side" aria-label="Schema and documents">
+      <div class="side-section">
+        <h2>Tables</h2>
+        <div id="tables" class="tree"><p class="muted">—</p></div>
+      </div>
+      <div class="side-section">
+        <h2>Documents</h2>
+        <ul id="documents" class="docs"><li class="muted">—</li></ul>
+      </div>
+      <div class="side-section">
+        <h2>Examples</h2>
+        <ul id="examples" class="examples"></ul>
+      </div>
+      <div class="side-section side-foot">
+        <p id="engine-note" class="muted small"></p>
+        <button type="button" id="show-login" class="linkish small">Sign in with a tenant account</button>
+        <form id="login-form" class="login" hidden>
+          <input name="tenant_code" placeholder="tenant" required autocomplete="organization" aria-label="Tenant code">
+          <input name="email" type="email" placeholder="email" required autocomplete="username" aria-label="Email">
+          <input name="password" type="password" placeholder="password" required autocomplete="current-password" aria-label="Password">
+          <button type="submit">Sign in</button>
+          <p id="login-error" class="err small" role="alert"></p>
+        </form>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div id="log" class="log" aria-live="polite">
+        <div id="intro" class="intro">
+          <p>Questions are answered from a sample PostgreSQL database (customers, invoices, orders) and three uploaded documents.
+          You are signed in as a read-only viewer of tenant <code>demo</code>. The server adds a <code>tenant_code</code> filter to every query, so the other tenant's rows in the same tables never come back.</p>
+          <p id="status" class="muted" role="status"></p>
+        </div>
+      </div>
+      <form id="ask" class="ask">
+        <label for="q" class="sr-only">Question</label>
+        <textarea id="q" rows="1" maxlength="2000" placeholder="e.g. total invoice value by country" required></textarea>
+        <button type="submit" id="run">Run <kbd>↵</kbd></button>
+      </form>
+    </main>
+  </div>
+
+  <template id="entry-tpl">
+    <section class="entry">
+      <div class="entry-q"><span class="prompt">›</span><span class="q-text"></span></div>
+      <div class="entry-body">
+        <div class="entry-meta"></div>
+        <p class="answer"></p>
+        <div class="tabs" role="tablist"></div>
+        <div class="panes"></div>
+      </div>
+    </section>
+  </template>
+</body>
+</html>
