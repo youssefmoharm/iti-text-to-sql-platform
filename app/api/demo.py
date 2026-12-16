@@ -37,16 +37,16 @@ CONNECTION_NAME = "Demo business database"
 KNOWLEDGE_BASE_NAME = "Demo documents"
 MASKED_COLUMNS = {"email": "partial"}
 SUGGESTIONS = [
-    {"mode": "database", "text": "What is the total invoice value?"},
-    {"mode": "database", "text": "Top 3 customers by invoice value"},
-    {"mode": "database", "text": "Total invoice value by country"},
-    {"mode": "database", "text": "How many paid invoices?"},
-    {"mode": "database", "text": "Average order amount by status"},
-    {"mode": "database", "text": "Show customers"},
-    {"mode": "document", "text": "What is the approved contract value in the uploaded contract?"},
-    {"mode": "document", "text": "What are the standard payment terms in the credit policy?"},
-    {"mode": "hybrid", "text": "Which invoices are overdue, and what does the credit policy document say about overdue invoices?"},
-    {"mode": "hybrid", "text": "Compare the total invoice value with the approved value in the uploaded contract."},
+    {"mode": "database", "text": "total invoice value"},
+    {"mode": "database", "text": "top 3 customers by invoice value"},
+    {"mode": "database", "text": "total invoice value by country"},
+    {"mode": "database", "text": "how many paid invoices"},
+    {"mode": "database", "text": "average order amount by status"},
+    {"mode": "database", "text": "show customers"},
+    {"mode": "document", "text": "approved contract value in the uploaded contract"},
+    {"mode": "document", "text": "standard payment terms in the credit policy"},
+    {"mode": "hybrid", "text": "which invoices are overdue and what does the credit policy document say about overdue invoices"},
+    {"mode": "hybrid", "text": "compare total invoice value with the approved value in the contract"},
 ]
 
 _bootstrapped: dict | None = None
@@ -234,7 +234,7 @@ def demo_session(request: Request, db: Session = Depends(get_db)):
     return {"access_token": access, "refresh_token": refresh, "token_type": "bearer",
             "conversation_id": conversation.id, "database_connection_ids": [ids["connection_id"]],
             "knowledge_base_ids": [ids["knowledge_base_id"]], "suggestions": SUGGESTIONS,
-            "llm": "configured" if cfg.llm_base_url and cfg.llm_model else "deterministic-fallback"}
+            "llm": "configured" if cfg.llm_base_url and cfg.llm_model else "rule-based"}
 
 
 @router.get("/info")
