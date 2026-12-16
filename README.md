@@ -1,12 +1,45 @@
 # Multi-Tenant Text-to-SQL and Document Chat Platform
 
-A secure FastAPI backend that connects to tenant-owned PostgreSQL databases at runtime, discovers schemas, generates and validates read-only SQL, indexes uploaded documents, and answers database, document, or hybrid questions with traceable citations.
+[![CI](https://github.com/youssefmoharm/iti-text-to-sql-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/youssefmoharm/iti-text-to-sql-platform/actions/workflows/ci.yml)
+[![Live demo](https://img.shields.io/badge/live%20demo-online-2563eb)](https://iti-text-to-sql-platform.vercel.app)
+
+Ask a company's data questions in plain English. The platform connects to a tenant's own PostgreSQL database at runtime, writes a read-only SQL query, validates it against that user's permissions, runs it, searches the tenant's uploaded documents, and answers with the exact query, result rows and document passages it used.
+
+**Live demo: [iti-text-to-sql-platform.vercel.app](https://iti-text-to-sql-platform.vercel.app)**. Click "Try the live demo" to sign in as a read-only visitor of a sample company. No account needed.
+
+![Answer with validated SQL, injected row filters and result table](docs/screenshots/answer.png)
+
+## What to try in the demo
+
+| Question | What it shows |
+| --- | --- |
+| Top 3 customers by invoice value | A join and ranking, with the tenant row filter added to both tables |
+| Total invoice value by country | Grouping that follows the `customer_id` foreign key |
+| Show customers | Column masking: e-mail addresses are partially hidden for the visitor role |
+| What are the standard payment terms in the credit policy? | Document search with a cited passage |
+| Compare the total invoice value with the approved value in the uploaded contract | A hybrid answer that combines a SQL result with a contract clause |
+
+The sample database also contains rows that belong to a different company. They never appear in any answer: the total invoice value is 15,295,000, not the 114,295,000 a query without the mandatory row filter would return.
+
+<p align="center"><img src="docs/screenshots/welcome.png" width="68%" alt="Landing page with the question pipeline"> <img src="docs/screenshots/mobile.png" width="20%" alt="Mobile layout"></p>
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| API | Python 3.12, FastAPI, Pydantic, SQLAlchemy 2, Alembic |
+| SQL safety | SQLGlot AST validation, row-filter injection, read-only transactions with timeouts |
+| Retrieval | pgvector cosine search, PDF/DOCX/XLSX/CSV/TXT parsing |
+| AI | Any OpenAI-compatible chat and embeddings endpoint, or a local Ollama model; a deterministic offline engine when none is configured |
+| Security | JWT access and rotating refresh tokens, Argon2 passwords, Fernet-encrypted connection credentials, per-IP rate limits for the public demo |
+| Frontend | Dependency-free HTML, CSS and JavaScript module, responsive and dark-mode aware |
+| Infrastructure | Docker Compose (API, PostgreSQL + pgvector, Redis/Celery, MinIO, Prometheus, Grafana, Ollama), Vercel (live demo), Supabase PostgreSQL (live demo), GitHub Actions |
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-  Client --> API[FastAPI API]
+  Client[Web frontend / API client] --> API[FastAPI API]
   API --> Auth[JWT + tenant context]
   API --> Orchestrator[Chat orchestrator]
   Orchestrator --> DB[Permission-filtered DB agent]
@@ -40,31 +73,22 @@ The platform database stores identities, encrypted connection metadata, cached s
 
 ## Quick start with Docker
 
-1. Copy `.env.example` to `.env`.
-2. Generate secrets. A Fernet key can be generated with:
+```bash
+python scripts/setup_env.py        # writes .env with unique secrets and demo settings
+docker compose up --build
+```
 
-   ```bash
-   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-   ```
+Open `http://localhost:8000` and click "Try the live demo". The stack starts the API, the platform PostgreSQL with pgvector, and a sample business database with a read-only login. The interactive API reference is at `http://localhost:8000/docs`.
 
-3. Set `JWT_SECRET` and `ENCRYPTION_KEY` in `.env`.
-4. Start the stack:
+To manage connections and permissions yourself, seed a tenant administrator and sign in with the "Sign in to a workspace" form or through the API:
 
-   ```bash
-   docker compose up --build
-   ```
-
-5. Seed an administrator:
-
-   ```bash
-   docker compose exec api python -m scripts.seed --tenant demo --email admin@example.com --password 'ChangeMe123!'
-   ```
-
-6. Open `http://localhost:8000/docs`.
+```bash
+docker compose exec api python -m scripts.seed --tenant acme --email admin@example.com --password 'ChangeMe123!'
+```
 
 ## Complete demonstration
 
-The repository includes a second PostgreSQL container with customers, invoices, orders, an unrelated tenant row, and a database-level read-only login. It also includes a contract and forecast under `demo/documents/`.
+The repository includes a second PostgreSQL container with customers, invoices, orders, an unrelated tenant row, and a database-level read-only login. It also includes a contract, a credit policy and a forecast under `demo/documents/`.
 
 On Windows, the complete deterministic demonstration is:
 
@@ -111,7 +135,7 @@ LLM_API_KEY=...
 LLM_MODEL=...
 ```
 
-Without these values, a deterministic fallback supports demonstrations and tests. It is intentionally basic and should not be treated as a production natural-language model.
+Without these values, a deterministic offline engine handles counts, totals, averages, minimum and maximum values, "by <column>" grouping that follows foreign keys, top-N rankings and status filters. It is what the public demo uses. Free-form questions need a configured model.
 
 Real semantic embeddings use an OpenAI-compatible embeddings endpoint:
 
@@ -226,10 +250,32 @@ GET /api/messages/{id}/sql
 
 ```bash
 python -m alembic upgrade head
-python -m pytest
+python -m pytest                                   # 42 unit, API and security tests
+python scripts/smoke_demo.py http://localhost:8000 # end-to-end check of a running server
 ```
 
-The test suite covers login/refresh, tenant isolation, encryption, classification, retrieval, row-filter injection, limiting, and unsafe/unauthorized SQL rejection.
+The test suite covers login/refresh, tenant isolation, encryption, classification, retrieval, row-filter injection through aliases, joins, subqueries and UNION branches, limiting, unsafe/unauthorized SQL rejection, the offline SQL engine, and the public demo's restrictions and rate limits.
+
+GitHub Actions runs the suite on every push and pull request, and a second job migrates a real PostgreSQL + pgvector database laid out like the hosted demo and runs the smoke test against it.
+
+## Deployment (live demo)
+
+The public demo runs on Vercel's Python runtime with a free Supabase PostgreSQL database in Frankfurt:
+
+- `app/main.py` is the Vercel entrypoint; `public/` is served from the CDN.
+- One database holds two schemas: `platform` for the application's tables, owned by a `platform_app` role, and `business` for the sample company data, readable only by a `chat_readonly` role whose transactions are read-only. [`deploy/supabase-setup.sql`](deploy/supabase-setup.sql) creates both.
+- `DEMO_MODE=true` exposes `POST /api/demo/session`. The first call creates the demo tenant, registers the business database, synchronizes its schema, grants the visitor role column permissions, a `tenant_code` row filter and e-mail masking, and indexes the sample documents. Visitors cannot reach administrator endpoints, so they cannot register a database (no SSRF) or change permissions, and uploads are disabled for them.
+- `DATABASE_POOL=null` avoids holding idle connections between serverless invocations; prepared statements are disabled so the Supabase connection pooler works.
+
+Environment variables used by the deployment (values are stored as encrypted Vercel settings, never in the repository):
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Platform database, `postgresql+psycopg://platform_app.<project>:<password>@<pooler-host>:5432/postgres?sslmode=require` |
+| `JWT_SECRET`, `ENCRYPTION_KEY` | Token signing and credential encryption |
+| `DEMO_MODE`, `DEMO_SOURCE_HOST`, `DEMO_SOURCE_PORT`, `DEMO_SOURCE_DATABASE`, `DEMO_SOURCE_USERNAME`, `DEMO_SOURCE_PASSWORD`, `DEMO_SOURCE_SSL`, `DEMO_SOURCE_SCHEMAS` | The read-only business database the demo queries |
+| `DATABASE_POOL=null`, `UPLOAD_DIRECTORY=/tmp/uploads`, `ENVIRONMENT=production` | Serverless runtime settings |
+| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` (optional) | Switch from the offline engine to a hosted model |
 
 ## Security design
 
@@ -259,15 +305,21 @@ The test suite covers login/refresh, tenant isolation, encryption, classificatio
 ```text
 app/
   api/routes.py       API endpoints and tenant-scoped workflows
-  services/core.py    DB adapter, SQL security, parsing, retrieval, LLM adapter
+  api/demo.py         public demo bootstrap, visitor restrictions, rate limiting
+  services/core.py    DB adapter, SQL security, offline SQL engine, parsing, retrieval, LLM adapter
+  services/storage.py local or S3/MinIO file storage
   models.py           platform data model
   schemas.py          request/response contracts
   security.py         JWT, password hashing, encryption, auth dependencies
   database.py         SQLAlchemy engine and sessions
-  main.py             FastAPI application and request safety
+  main.py             FastAPI application, request safety, frontend serving
+public/               web frontend (index.html, assets/)
 migrations/           Alembic migration environment and initial schema
-scripts/seed.py       initial tenant/admin command
+demo/                 sample business database and documents
+deploy/               managed PostgreSQL setup for the hosted demo
+scripts/              seeding, environment setup, demo and smoke tests
 tests/                unit, integration, and security tests
+docs/                 five-minute demo guide and screenshots
 ```
 
 ## Known scope decisions
