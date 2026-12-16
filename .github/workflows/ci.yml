@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest
+
+  postgres-integration:
+    # Runs the migration and the real demo flow against PostgreSQL + pgvector.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: demo
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Create schemas and roles like the hosted demo
+        run: |
+          sed -e "s/CHANGE_ME_PLATFORM_PASSWORD/platform_ci/; s/CHANGE_ME_READONLY_PASSWORD/readonly_ci/" deploy/supabase-setup.sql > /tmp/setup.sql
+          cp demo/init-business.sql /tmp/
+          sed -i 's#\\ir ../demo/init-business.sql#\\ir init-business.sql#' /tmp/setup.sql
+          psql -h localhost -U postgres -d demo -v ON_ERROR_STOP=1 -f /tmp/setup.sql
+      - name: Migrate and exercise the demo end to end
+        env:
+          DATABASE_URL: postgresql+psycopg://platform_app:platform_ci@localhost:5432/demo
+          ENVIRONMENT: production
+          JWT_SECRET: ci-only-secret-ci-only-secret-ci-only
+          DEMO_MODE: "true"
+          DEMO_SOURCE_HOST: localhost
+          DEMO_SOURCE_DATABASE: demo
+          DEMO_SOURCE_PASSWORD: readonly_ci
+          DEMO_SOURCE_SCHEMAS: business
+          UPLOAD_DIRECTORY: /tmp/uploads
+        run: |
+          python -m alembic upgrade head
+          python -m alembic check
+          python -m uvicorn app.main:app --port 8000 &
+          python scripts/smoke_demo.py http://localhost:8000

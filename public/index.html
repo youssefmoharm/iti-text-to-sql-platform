@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Text-to-SQL Platform: secure database and document chat</title>
+  <meta name="description" content="Ask questions about a company database and its documents in plain English. Every answer shows the validated SQL, the result rows and the document passages it came from.">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#question">Skip to the question box</a>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/assets/favicon.svg" alt="" width="28" height="28">
+      <span class="brand-name">Text-to-SQL Platform</span>
+      <span class="brand-tag">Multi-tenant database + document chat</span>
+    </div>
+    <nav class="top-links" aria-label="Project links">
+      <a href="/docs" target="_blank" rel="noopener">API docs</a>
+      <a href="https://github.com/youssefmoharm/iti-text-to-sql-platform" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="sign-out" class="link-button" hidden>Sign out</button>
+    </nav>
+  </header>
+
+  <!-- Shown until a session exists -->
+  <main id="welcome" class="welcome">
+    <section class="hero">
+      <h1>Ask your company data questions in plain English.</h1>
+      <p class="lead">The platform writes a read-only SQL query, checks it against the user's permissions, runs it on the company's PostgreSQL database and searches uploaded documents. Every answer shows exactly where it came from.</p>
+      <div class="hero-actions">
+        <button type="button" id="start-demo" class="primary">Try the live demo</button>
+        <button type="button" id="show-login" class="secondary">Sign in to a workspace</button>
+      </div>
+      <p id="demo-status" class="status-line" role="status" aria-live="polite"></p>
+      <form id="login-form" class="login-form" hidden>
+        <h2>Sign in</h2>
+        <label>Workspace code <input name="tenant_code" required autocomplete="organization"></label>
+        <label>Email <input name="email" type="email" required autocomplete="username"></label>
+        <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+        <button type="submit" class="primary">Sign in</button>
+        <p id="login-error" class="error" role="alert"></p>
+      </form>
+    </section>
+    <section class="pipeline" aria-label="How a question is answered">
+      <h2>What happens to a question</h2>
+      <ol>
+        <li><strong>Route</strong><span>Decide if it needs the database, the documents, or both.</span></li>
+        <li><strong>Limit the schema</strong><span>Only tables and columns this user may read are shown to the model.</span></li>
+        <li><strong>Generate SQL</strong><span>An LLM (or the built-in offline engine) writes one SELECT query.</span></li>
+        <li><strong>Validate</strong><span>SQLGlot parses it, blocks writes and system tables, and injects row filters.</span></li>
+        <li><strong>Run read-only</strong><span>A read-only transaction with a timeout and a row cap.</span></li>
+        <li><strong>Cite</strong><span>The answer links to the exact query and document passages.</span></li>
+      </ol>
+    </section>
+  </main>
+
+  <!-- Workspace -->
+  <div id="workspace" class="workspace" hidden>
+    <aside class="sidebar" aria-label="Data sources">
+      <section>
+        <h2>Database</h2>
+        <p class="hint">Tables and columns you are allowed to query. Rows from other companies are filtered out automatically.</p>
+        <div id="tables" class="tables"></div>
+      </section>
+      <section>
+        <h2>Documents</h2>
+        <ul id="documents" class="documents"></ul>
+      </section>
+      <section class="engine">
+        <h2>Engine</h2>
+        <p id="engine-note" class="hint"></p>
+      </section>
+    </aside>
+
+    <main class="chat" aria-label="Conversation">
+      <div id="messages" class="messages" aria-live="polite">
+        <div id="empty-state" class="empty-state">
+          <h2>Try one of these questions</h2>
+          <div id="suggestions" class="suggestions"></div>
+        </div>
+      </div>
+      <form id="ask-form" class="ask-form">
+        <label for="question" class="visually-hidden">Your question</label>
+        <textarea id="question" rows="1" maxlength="2000" placeholder="Ask about invoices, customers, orders, or the uploaded documents…" required></textarea>
+        <button type="submit" class="primary" id="ask-button">Ask</button>
+      </form>
+    </main>
+  </div>
+
+  <template id="assistant-template">
+    <article class="message assistant">
+      <header class="message-head">
+        <span class="badge intent"></span>
+        <span class="meta"></span>
+      </header>
+      <div class="answer"></div>
+      <details class="block sql-block" hidden open>
+        <summary>Validated SQL</summary>
+        <div class="filters"></div>
+        <pre><code></code></pre>
+        <button type="button" class="copy">Copy SQL</button>
+      </details>
+      <details class="block result-block" hidden open>
+        <summary>Result</summary>
+        <div class="table-wrap"><table><thead></thead><tbody></tbody></table></div>
+      </details>
+      <details class="block sources-block" hidden>
+        <summary>Sources</summary>
+        <ul class="sources"></ul>
+      </details>
+    </article>
+  </template>
+</body>
+</html>
