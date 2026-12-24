@@ -103,8 +103,8 @@ The tests cover auth and refresh, tenant isolation, credential encryption, docum
 - One free Supabase database in Frankfurt with two schemas: `platform` (owned by `platform_app`) and `business` (sample data, readable only by `chat_readonly`, whose sessions default to read-only). See [`deploy/supabase-setup.sql`](deploy/supabase-setup.sql).
 - `DEMO_MODE=true` enables `POST /api/demo/session`. The first call creates the tenant, registers the business database, syncs the schema, grants a viewer user permissions with a `tenant_code` filter and e-mail masking, and indexes `demo/documents/`. Visitors get tokens for that viewer. It is not an admin, so it can't add connections or change permissions, and uploads are disabled for it. Chat is rate limited per IP.
 - `DATABASE_POOL=null` and disabled prepared statements so it works behind the Supabase pooler from serverless functions.
-- The hosted demo has no model key, so every question is answered by the rule-based generator. It handles totals, counts, averages, `by <column>` grouping, top N and status filters, not free-form questions. Set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` on a deployment to use a model; if that model later fails, the rules take over.
-- Secrets (`DATABASE_URL`, `JWT_SECRET`, `ENCRYPTION_KEY`, `DEMO_SOURCE_PASSWORD`) live in Vercel's encrypted env settings.
+- SQL and answers come from `openai/gpt-oss-120b` on Groq's free tier (`LLM_BASE_URL=https://api.groq.com/openai/v1`). When Groq errors or the free limit is reached, the rule-based generator answers instead, and each answer shows which one ran.
+- Secrets (`DATABASE_URL`, `JWT_SECRET`, `ENCRYPTION_KEY`, `DEMO_SOURCE_PASSWORD`, `LLM_API_KEY`) live in Vercel's encrypted env settings.
 
 ## Layout
 
