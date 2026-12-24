@@ -84,9 +84,16 @@ def validate_sql(sql:str, allowed:dict, row_filters:dict|None=None, max_rows:int
             policy=rules.get(source,{}).get(col.name,{"can_filter":True,"can_aggregate":True})
             if col.find_ancestor(exp.Where,exp.Having,exp.Join) and not policy.get("can_filter",True): raise UnsafeSQL(f"Column cannot be used for filtering: {source}.{col.name}")
             if col.find_ancestor(exp.AggFunc) and not policy.get("can_aggregate",True): raise UnsafeSQL(f"Column cannot be aggregated: {source}.{col.name}")
-    dangerous={"pg_read_file","pg_read_binary_file","pg_ls_dir","pg_stat_file","lo_import","lo_export","dblink","pg_sleep","current_setting","set_config"}
+    dangerous={"pg_read_file","pg_read_binary_file","pg_ls_dir","pg_stat_file","lo_import","lo_export","lo_get","dblink","pg_sleep","current_setting","set_config",
+               "query_to_xml","query_to_xml_and_xmlschema","cursor_to_xml","table_to_xml","database_to_xml","schema_to_xml","pg_terminate_backend","pg_cancel_backend"}
     used={f.name.lower() for f in tree.find_all(exp.Func) if getattr(f,"name",None)}
     if used & dangerous: raise UnsafeSQL(f"Administrative functions are forbidden: {sorted(used & dangerous)}")
+    # Functions sqlglot does not recognise (exp.Anonymous) are rejected unless listed here:
+    # several Postgres functions (query_to_xml, for one) run a SQL *string*, which would
+    # bypass every table, column and row-filter check in this validator.
+    safe_anonymous={"date_part","to_char","initcap","split_part","age"}
+    unknown={f.name.lower() for f in tree.find_all(exp.Anonymous)}-safe_anonymous
+    if unknown: raise UnsafeSQL(f"Functions not on the allowlist: {sorted(unknown)}")
     filters=row_filters or {}
     # Inject mandatory row filters into every SELECT scope that reads a filtered table.
     # The table's alias is used as qualifier so aliased tables, joins, subqueries and
