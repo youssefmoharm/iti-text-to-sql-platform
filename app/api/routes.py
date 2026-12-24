@@ -209,11 +209,11 @@ def chat_run(body,user,db):
     started=time.perf_counter(); conv=owned(db,Conversation,body.conversation_id,user); cids=body.database_connection_ids or conv.active_connection_ids; kids=body.knowledge_base_ids or conv.active_knowledge_base_ids; history=list(db.scalars(select(Message).where(Message.conversation_id==conv.id,Message.tenant_id==user.tenant_id).order_by(Message.created_at.desc()).limit(6))); history_messages=[{"role":x.role,"content":x.content} for x in reversed(history)]
     for cid in cids: owned(db,DatabaseConnection,cid,user)
     for kid in kids: owned(db,KnowledgeBase,kid,user)
-    intent=classify(body.message,bool(cids),bool(kids)); db.add(Message(tenant_id=user.tenant_id,conversation_id=conv.id,role="user",content=body.message,detected_intent=intent,selected_sources=cids+kids)); db.flush(); sql_payload=None; citations=[]; evidence=[]; passages=[]; db_rows=None; db_future=None; pool=None
+    intent=classify(body.message,bool(cids),bool(kids)); db.add(Message(tenant_id=user.tenant_id,conversation_id=conv.id,role="user",content=body.message,detected_intent=intent,selected_sources=cids+kids)); db.flush(); sql_payload=None; citations=[]; evidence=[]; passages=[]; db_rows=None; db_future=None; pool=None; sql_engine=None
     if intent in {"database","hybrid"}:
         if not cids: raise HTTPException(422,"A database connection is required")
         c=owned(db,DatabaseConnection,cids[0],user); schema,filters,masks,column_rules=allowed_schema(db,user,c.id); raw=""
-        try: raw=generate_sql(body.message,schema); normalized,tables=validate_sql(raw,schema,filters,column_rules=column_rules)
+        try: raw,sql_engine=generate_sql(body.message,schema); normalized,tables=validate_sql(raw,schema,filters,column_rules=column_rules)
         except Exception as e:
             q=QueryExecution(tenant_id=user.tenant_id,conversation_id=conv.id,connection_id=c.id,generated_sql=raw or "generation_failed",query_type="select",validation_status="rejected",validation_errors=[str(e)[:500]],applied_row_filters=filters,referenced_tables=[],referenced_columns=[],execution_status="blocked"); db.add(q); audit(db,user,"sql.rejected","query_execution",q.id,{"reason":str(e)[:200]}); db.commit(); raise HTTPException(400,"Generated SQL was rejected by security validation")
         q=QueryExecution(tenant_id=user.tenant_id,conversation_id=conv.id,connection_id=c.id,generated_sql=raw,normalized_sql=normalized,query_type="select",validation_status="approved",applied_row_filters=filters,referenced_tables=tables,referenced_columns=[]); db.add(q); db.flush()
@@ -236,14 +236,15 @@ def chat_run(body,user,db):
             rows,elapsed=db_future.result(); rows=mask_rows(rows,masks); q.execution_status="completed"; q.execution_time_ms=elapsed; q.returned_row_count=len(rows); q.result_preview=rows; evidence.insert(0,f"Database result: {json.dumps(rows,default=str)}"); sql_payload={"query_execution_id":q.id,"query":normalized,"row_count":len(rows),"columns":list(rows[0].keys()) if rows else [],"rows":rows[:50],"row_filters":{t:filters[t] for t in tables if t in filters}}; db_rows=rows; citations.insert(0,("database",None,None,q.id,", ".join(tables),None,1.0))
         except Exception as e: q.execution_status="failed"; q.error_message=str(e)[:500]; audit(db,user,"sql.execution_failed","query_execution",q.id); db.commit(); raise HTTPException(400,"Validated query execution failed")
         finally: pool.shutdown(wait=False)
-    if intent=="general": answer=llm(history_messages+[{"role":"user","content":body.message}]) or "Hello. Select a database connection or knowledge base and ask a question about it."
-    elif intent=="clarification": answer="Please clarify the time period, metric, and source you want me to use."
+    if intent=="general": answer=safe_llm(history_messages+[{"role":"user","content":body.message}]); answer_engine="model" if answer else "rules"; answer=answer or "Hello. Select a database connection or knowledge base and ask a question about it."
+    elif intent=="clarification": answer="Please clarify the time period, metric, and source you want me to use."; answer_engine="rules"
     else:
-        prompt="Answer using only this approved evidence. Be concise and mention uncertainty.\n"+"\n".join(evidence)+"\nQuestion: "+body.message; answer=llm([{"role":"system","content":"You create grounded answers from approved evidence only."}]+history_messages+[{"role":"user","content":prompt}]) or grounded_fallback(body.message,db_rows,passages)
-    msg=Message(tenant_id=user.tenant_id,conversation_id=conv.id,role="assistant",content=answer,structured_content={"sql":sql_payload},detected_intent=intent,selected_sources=["database"]*(intent in {"database","hybrid"})+["documents"]*(intent in {"document","hybrid"}),model_name=cfg.llm_model or "rule-based",latency_ms=int((time.perf_counter()-started)*1000)); db.add(msg); db.flush()
+        prompt="Answer using only this approved evidence. Be concise and mention uncertainty.\n"+"\n".join(evidence)+"\nQuestion: "+body.message; answer=safe_llm([{"role":"system","content":"You create grounded answers from approved evidence only."}]+history_messages+[{"role":"user","content":prompt}]); answer_engine="model" if answer else "rules"; answer=answer or grounded_fallback(body.message,db_rows,passages)
+    used_model=answer_engine=="model" or sql_engine=="model"
+    msg=Message(tenant_id=user.tenant_id,conversation_id=conv.id,role="assistant",content=answer,structured_content={"sql":sql_payload},detected_intent=intent,selected_sources=["database"]*(intent in {"database","hybrid"})+["documents"]*(intent in {"document","hybrid"}),model_name=cfg.llm_model if used_model else "rule-based",latency_ms=int((time.perf_counter()-started)*1000)); db.add(msg); db.flush()
     if sql_payload: q.message_id=msg.id
     for typ,fid,chid,qid,title,page,score in citations: db.add(MessageCitation(tenant_id=user.tenant_id,message_id=msg.id,citation_type=typ,file_id=fid,chunk_id=chid,query_execution_id=qid,title=title,source_reference=title,page_number=page,relevance_score=score))
-    audit(db,user,"chat.complete","message",msg.id,{"intent":intent}); db.commit(); return {"message_id":msg.id,"answer":answer,"intent":intent,"sources_used":msg.selected_sources,"sql":sql_payload,"citations":[{"type":x[0],"title":x[4],"page":x[5],"score":round(x[6],3) if x[6] is not None else None} for x in citations],"model":msg.model_name,"latency_ms":msg.latency_ms}
+    audit(db,user,"chat.complete","message",msg.id,{"intent":intent}); db.commit(); return {"message_id":msg.id,"answer":answer,"intent":intent,"sources_used":msg.selected_sources,"sql":sql_payload,"citations":[{"type":x[0],"title":x[4],"page":x[5],"score":round(x[6],3) if x[6] is not None else None} for x in citations],"model":msg.model_name,"engine":{"sql":sql_engine,"answer":answer_engine},"latency_ms":msg.latency_ms}
 @router.post("/chat",dependencies=[Depends(demo_rate_limit)])
 def chat(body:ChatIn,user:User=Depends(current_user),db:Session=Depends(get_db)): return chat_run(body,user,db)
 @router.post("/chat/stream",dependencies=[Depends(demo_rate_limit)])
@@ -251,12 +252,14 @@ def chat_stream(body:ChatIn,user:User=Depends(current_user),db:Session=Depends(g
     result=chat_run(body,user,db)
     def events():
         yield "event: status\ndata: {\"status\":\"processing\"}\n\n"
-        stream=llm_stream([{"role":"system","content":"Rewrite the approved draft clearly. Do not introduce facts not present in it."},{"role":"user","content":result["answer"]}])
+        stream=llm_stream([{"role":"system","content":"Rewrite the approved draft clearly. Do not introduce facts not present in it."},{"role":"user","content":result["answer"]}]) if result["engine"]["answer"]=="model" else None
+        parts=[]; failed=False
         if stream:
-            parts=[]
-            for delta in stream: parts.append(delta); yield f"event: answer_delta\ndata: {json.dumps({'text':delta})}\n\n"
-            result["answer"]="".join(parts); message=db.get(Message,result["message_id"]); message.content=result["answer"]; db.commit()
-        else:
+            try:
+                for delta in stream: parts.append(delta); yield f"event: answer_delta\ndata: {json.dumps({'text':delta})}\n\n"
+            except Exception: failed=True
+        if parts and not failed: result["answer"]="".join(parts); message=db.get(Message,result["message_id"]); message.content=result["answer"]; db.commit()
+        elif not parts:
             for word in result["answer"].split(): yield f"event: answer_delta\ndata: {json.dumps({'text':word+' '})}\n\n"
         yield f"event: completed\ndata: {json.dumps(result)}\n\n"
     return StreamingResponse(events(),media_type="text/event-stream")

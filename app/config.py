@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     llm_base_url: str | None = None
     llm_api_key: str | None = None
     llm_model: str | None = None
+    llm_timeout: float = 25
     embedding_model: str | None = None
     embedding_base_url: str | None = None
     embedding_api_key: str | None = None
