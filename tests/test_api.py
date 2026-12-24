@@ -193,7 +193,7 @@ def test_database_and_hybrid_chat_with_permissions(client, auth_headers, db, mon
     monkeypatch.setattr(
         routes,
         "generate_sql",
-        lambda question, schema: 'SELECT SUM("invoice_value") AS total FROM invoices',
+        lambda question, schema: ('SELECT SUM("invoice_value") AS total FROM invoices', "model"),
     )
 
     conversation = client.post(
@@ -232,7 +232,7 @@ def test_chat_rejects_column_filter_permission_violation(client, auth_headers, d
     monkeypatch.setattr(
         routes,
         "generate_sql",
-        lambda question, schema: 'SELECT "status" FROM invoices WHERE "invoice_value" > 100',
+        lambda question, schema: ('SELECT "status" FROM invoices WHERE "invoice_value" > 100', "model"),
     )
     conversation = client.post(
         "/api/conversations",
@@ -245,3 +245,38 @@ def test_chat_rejects_column_filter_permission_violation(client, auth_headers, d
         json={"conversation_id": conversation["id"], "message": "Filter by invoice value", "database_connection_ids": [cid]},
     )
     assert response.status_code == 400
+
+
+def test_chat_survives_a_failing_model(client, auth_headers, db, monkeypatch):
+    import httpx
+
+    import app.api.routes as routes
+    import app.services.core as core
+
+    cid = create_connection(client, auth_headers, monkeypatch)
+    create_permission_for_current_user(client, auth_headers, db, cid)
+    monkeypatch.setattr(routes, "execute", lambda connection, sql: ([{"total": 8400000.0}], 4))
+    monkeypatch.setattr(core.settings, "llm_base_url", "https://llm.invalid/v1")
+    monkeypatch.setattr(core.settings, "llm_model", "test/model")
+
+    def out_of_credit(*args, **kwargs):
+        request = httpx.Request("POST", "https://llm.invalid/v1/chat/completions")
+        return httpx.Response(402, request=request)
+
+    monkeypatch.setattr(core.httpx, "post", out_of_credit)
+    conversation = client.post(
+        "/api/conversations",
+        headers=auth_headers,
+        json={"title": "No credit", "database_connection_ids": [cid]},
+    ).json()
+    response = client.post(
+        "/api/chat",
+        headers=auth_headers,
+        json={"conversation_id": conversation["id"], "message": "What is the total invoice value?", "database_connection_ids": [cid]},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["model"] == "rule-based"
+    assert payload["engine"] == {"sql": "rules", "answer": "rules"}
+    assert "tenant_code = 'demo'" in payload["sql"]["query"]
+    assert "8,400,000" in payload["answer"] or "8400000" in payload["answer"]
