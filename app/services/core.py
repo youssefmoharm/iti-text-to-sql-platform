@@ -206,7 +206,10 @@ def json_object(value):
     return json.loads(cleaned[start:end+1])
 def generate_sql(question,schema):
     """Return (sql, engine). engine is "model" or "rules"; the rules are used when no model is set up or the call fails."""
-    prompt=f"Return one JSON object with keys sql, explanation, referenced_tables, referenced_columns. SQL must be one PostgreSQL SELECT. Allowed schema: {json.dumps(schema)}. Question: {question}"
+    prompt=(f"Return one JSON object with keys sql, explanation, referenced_tables, referenced_columns. SQL must be one PostgreSQL SELECT that uses only the tables and columns below. "
+            "Include every value you rank, filter or aggregate by as an output column with a clear alias (for example the count next to the country). "
+            "Do not invent literal values you cannot see in the schema: for a negation such as 'unpaid', prefer status <> 'paid' over guessing a status name. "
+            f"Allowed schema: {json.dumps(schema)}. Question: {question}")
     answer=safe_llm([{"role":"system","content":"You generate safe read-only SQL as strict JSON only."},{"role":"user","content":prompt}])
     if answer:
         try:
