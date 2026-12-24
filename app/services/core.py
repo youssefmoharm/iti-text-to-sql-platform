@@ -1,4 +1,4 @@
-import csv, hashlib, io, json, math, re, time
+import csv, hashlib, io, json, logging, math, re, time
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -178,13 +178,18 @@ def llm(messages,temperature=0):
     if not(settings.llm_base_url and settings.llm_model): return None
     url=settings.llm_base_url.rstrip("/")+"/chat/completions"
     headers={"Authorization":f"Bearer {settings.llm_api_key}"} if settings.llm_api_key else {}
-    response=httpx.post(url,headers=headers,json={"model":settings.llm_model,"messages":messages,"temperature":temperature},timeout=120)
+    response=httpx.post(url,headers=headers,json={"model":settings.llm_model,"messages":messages,"temperature":temperature},timeout=settings.llm_timeout)
     response.raise_for_status(); return response.json()["choices"][0]["message"]["content"]
+log=logging.getLogger(__name__)
+def safe_llm(messages,temperature=0):
+    """Call the model, but treat any provider failure (timeout, 4xx/5xx, rate limit, no credit) as "no model"."""
+    try: return llm(messages,temperature)
+    except Exception as e: log.warning("LLM call failed, using rule-based path: %s",e.__class__.__name__); return None
 def llm_stream(messages,temperature=0):
     if not(settings.llm_base_url and settings.llm_model): return None
     url=settings.llm_base_url.rstrip("/")+"/chat/completions"; headers={"Authorization":f"Bearer {settings.llm_api_key}"} if settings.llm_api_key else {}
     def generate():
-        with httpx.stream("POST",url,headers=headers,json={"model":settings.llm_model,"messages":messages,"temperature":temperature,"stream":True},timeout=120) as response:
+        with httpx.stream("POST",url,headers=headers,json={"model":settings.llm_model,"messages":messages,"temperature":temperature,"stream":True},timeout=settings.llm_timeout) as response:
             response.raise_for_status()
             for line in response.iter_lines():
                 if not line.startswith("data: "): continue
@@ -200,13 +205,16 @@ def json_object(value):
     if start<0 or end<start: raise ValueError("Model did not return a JSON object")
     return json.loads(cleaned[start:end+1])
 def generate_sql(question,schema):
+    """Return (sql, engine). engine is "model" or "rules"; the rules are used when no model is set up or the call fails."""
     prompt=f"Return one JSON object with keys sql, explanation, referenced_tables, referenced_columns. SQL must be one PostgreSQL SELECT. Allowed schema: {json.dumps(schema)}. Question: {question}"
-    answer=llm([{"role":"system","content":"You generate safe read-only SQL as strict JSON only."},{"role":"user","content":prompt}])
+    answer=safe_llm([{"role":"system","content":"You generate safe read-only SQL as strict JSON only."},{"role":"user","content":prompt}])
     if answer:
-        parsed=json_object(answer); sql=parsed.get("sql")
-        if not isinstance(sql,str) or not sql.strip(): raise ValueError("Model JSON is missing sql")
-        return sql.strip()
-    return fallback_sql(question,schema)
+        try:
+            sql=json_object(answer).get("sql")
+            if isinstance(sql,str) and sql.strip(): return sql.strip(),"model"
+        except (ValueError,AttributeError): pass
+        log.warning("LLM returned no usable SQL, using rule-based path")
+    return fallback_sql(question,schema),"rules"
 
 NUMERIC_HINTS=("amount","total","value","price","revenue","quantity","cost","balance","score")
 STATUS_WORDS={"paid","pending","approved","completed","cancelled","canceled","shipped","overdue","open","closed","active","draft"}

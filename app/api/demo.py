@@ -234,10 +234,15 @@ def demo_session(request: Request, db: Session = Depends(get_db)):
     return {"access_token": access, "refresh_token": refresh, "token_type": "bearer",
             "conversation_id": conversation.id, "database_connection_ids": [ids["connection_id"]],
             "knowledge_base_ids": [ids["knowledge_base_id"]], "suggestions": SUGGESTIONS,
-            "llm": "configured" if cfg.llm_base_url and cfg.llm_model else "rule-based"}
+            **engine_info()}
+
+
+def engine_info():
+    configured = bool(cfg.llm_base_url and cfg.llm_model)
+    return {"llm": "configured" if configured else "rule-based", "llm_model": cfg.llm_model if configured else None}
 
 
 @router.get("/info")
 def demo_info():
     """Lets the frontend decide whether to show the one-click demo button."""
-    return {"demo_mode": cfg.demo_mode, "suggestions": SUGGESTIONS if cfg.demo_mode else []}
+    return {"demo_mode": cfg.demo_mode, "suggestions": SUGGESTIONS if cfg.demo_mode else [], **engine_info()}

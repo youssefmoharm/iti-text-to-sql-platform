@@ -14,7 +14,7 @@ Demo: https://iti-text-to-sql-platform.vercel.app (opens as a read-only viewer o
 
 1. A keyword router decides whether the question needs the database, the documents, or both.
 2. The user's permissions are applied to the cached schema. Only tables and columns they can read are passed to the SQL generator.
-3. SQL comes from an OpenAI-compatible model if one is configured. Without one, a rule-based generator in `app/services/core.py` handles aggregates, `by <column>` grouping (it follows `*_id` foreign keys for joins), top N and status filters. That is what the public demo runs.
+3. SQL comes from an OpenAI-compatible model if one is configured. Without one, or when the model call fails (timeout, rate limit, no credit, output that isn't JSON), a rule-based generator in `app/services/core.py` handles aggregates, `by <column>` grouping (it follows `*_id` foreign keys for joins), top N and status filters. The response's `model` and `engine` fields say which one ran. SQL from either path goes through the same validator.
 4. The SQL is parsed with SQLGlot. Anything that isn't a single SELECT is rejected, as are comments, system schemas, `*` projections, unknown columns and functions like `pg_read_file`. Mandatory row filters (for example `tenant_code = 'demo'`) are added to every SELECT scope that reads a filtered table, using that table's alias, so joins, subqueries and UNION branches are covered. A `LIMIT` is enforced.
 5. The query runs in a read-only transaction with a statement timeout, using credentials that are Fernet-encrypted at rest. Masked columns are redacted in the result.
 6. For documents, chunks are ranked by pgvector cosine distance and the best passage is quoted.
@@ -103,7 +103,8 @@ The tests cover auth and refresh, tenant isolation, credential encryption, docum
 - One free Supabase database in Frankfurt with two schemas: `platform` (owned by `platform_app`) and `business` (sample data, readable only by `chat_readonly`, whose sessions default to read-only). See [`deploy/supabase-setup.sql`](deploy/supabase-setup.sql).
 - `DEMO_MODE=true` enables `POST /api/demo/session`. The first call creates the tenant, registers the business database, syncs the schema, grants a viewer user permissions with a `tenant_code` filter and e-mail masking, and indexes `demo/documents/`. Visitors get tokens for that viewer. It is not an admin, so it can't add connections or change permissions, and uploads are disabled for it. Chat is rate limited per IP.
 - `DATABASE_POOL=null` and disabled prepared statements so it works behind the Supabase pooler from serverless functions.
-- Secrets (`DATABASE_URL`, `JWT_SECRET`, `ENCRYPTION_KEY`, `DEMO_SOURCE_PASSWORD`) live in Vercel's encrypted env settings.
+- The model is reached through Vercel AI Gateway (`LLM_BASE_URL=https://ai-gateway.vercel.sh/v1`). If the gateway errors or the free credit runs out, the demo keeps working on the rule-based path.
+- Secrets (`DATABASE_URL`, `JWT_SECRET`, `ENCRYPTION_KEY`, `DEMO_SOURCE_PASSWORD`, `LLM_API_KEY`) live in Vercel's encrypted env settings.
 
 ## Layout
 
