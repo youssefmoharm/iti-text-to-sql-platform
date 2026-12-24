@@ -128,3 +128,37 @@ def test_cte_cannot_shadow_a_permitted_table():
 def test_unknown_alias_in_where_is_still_rejected():
     with pytest.raises(UnsafeSQL):
         validate_sql("SELECT SUM(invoice_value) AS secret_total FROM invoices WHERE secret_total > 1", JOINED)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT query_to_xml('select * from pg_shadow', true, true, '') FROM customers",
+        "SELECT pg_catalog.query_to_xml('select * from pg_shadow', true, true, '') FROM customers",
+        "SELECT name FROM customers WHERE lo_get(1) IS NOT NULL",
+        "SELECT some_unknown_function(name) FROM customers",
+        "SELECT name FROM customers, some_unknown_function('x')",
+    ],
+)
+def test_functions_that_can_run_sql_strings_are_rejected(sql):
+    with pytest.raises(UnsafeSQL):
+        validate_sql(sql, JOINED, row_filters=TENANT_FILTERS)
+
+
+@pytest.mark.parametrize(
+    "expression",
+    ["COUNT(*)", "ROUND(AVG(invoice_value), 2)", "COALESCE(MAX(status), 'none')", "MAX(UPPER(status))", "MAX(INITCAP(status))"],
+)
+def test_ordinary_functions_still_pass(expression):
+    validate_sql(f"SELECT {expression} FROM invoices", JOINED, row_filters=TENANT_FILTERS)
+
+
+def test_default_jwt_secret_refused_in_production(monkeypatch):
+    from pydantic import ValidationError
+
+    from app.config import Settings
+
+    monkeypatch.delenv("JWT_SECRET", raising=False)
+    with pytest.raises(ValidationError, match="JWT_SECRET"):
+        Settings(environment="production", _env_file=None)
+    assert Settings(environment="production", jwt_secret="x" * 40, _env_file=None).environment == "production"

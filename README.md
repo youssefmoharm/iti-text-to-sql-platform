@@ -126,3 +126,11 @@ tests/
 - The keyword router and the rule-based generator are simple. Anything beyond aggregates and grouping needs an LLM configured.
 - Uploads are stored on local disk unless `STORAGE_BACKEND=s3`. On Vercel that disk is temporary, which is why uploads are off in the demo.
 - No malware scanning on uploads and no per-tenant rate limits outside demo mode.
+
+## My role
+
+I built this on my own, starting from an individual assignment during my ITI training. The web UI, hosted demo and later fixes were built with an AI coding assistant (Claude), as the co-author tags in the history show.
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The assignment PDF is ITI's and is not covered by it.
