@@ -69,6 +69,155 @@
       ],
       "answer": "The average order amount is **734,375.0**.",
       "latency_ms": 741
+    },
+    "q05": {
+      "asked_at": "2026-12-25T10:12:43+00:00",
+      "model": "openai/gpt-oss-120b",
+      "engine": "model",
+      "answer_engine": "model",
+      "intent": "database",
+      "sql": "SELECT MAX(invoice_value) AS max_invoice_value FROM invoices WHERE invoices.tenant_code = 'demo' LIMIT 200",
+      "rows": [
+        {
+          "max_invoice_value": 3200000.0
+        }
+      ],
+      "answer": "The largest single invoice value is **3,200,000.0**.",
+      "latency_ms": 1053
+    },
+    "q06": {
+      "asked_at": "2026-12-25T10:13:02+00:00",
+      "model": "openai/gpt-oss-120b",
+      "engine": "model",
+      "answer_engine": "model",
+      "intent": "database",
+      "sql": "SELECT COUNT(*) AS cancelled_orders_count FROM orders WHERE status = 'cancelled' AND orders.tenant_code = 'demo' LIMIT 200",
+      "rows": [
+        {
+          "cancelled_orders_count": 1
+        }
+      ],
+      "answer": "1 order was cancelled.",
+      "latency_ms": 1043
+    },
+    "q07": {
+      "asked_at": "2026-12-25T10:13:21+00:00",
+      "model": "openai/gpt-oss-120b",
+      "engine": "model",
+      "answer_engine": "model",
+      "intent": "database",
+      "sql": "SELECT name, country AS country_filter FROM customers WHERE country = 'Egypt' AND customers.tenant_code = 'demo' LIMIT 200",
+      "rows": [
+        {
+          "name": "Cairo Construction",
+          "country_filter": "Egypt"
+        },
+        {
+          "name": "Alexandria Trading",
+          "country_filter": "Egypt"
+        },
+        {
+          "name": "Nile Logistics",
+          "country_filter": "Egypt"
+        }
+      ],
+      "answer": "Cairo Construction, Alexandria Trading, Nile Logistics",
+      "latency_ms": 916
+    },
+    "q08": {
+      "asked_at": "2026-12-25T10:13:39+00:00",
+      "model": "openai/gpt-oss-120b",
+      "engine": "model",
+      "answer_engine": "model",
+      "intent": "database",
+      "sql": "SELECT COUNT(*) AS enterprise_customer_count, segment AS segment_filter FROM customers WHERE segment = 'enterprise' AND customers.tenant_code = 'demo' GROUP BY segment LIMIT 200",
+      "rows": [],
+      "answer": "No matching rows were found.",
+      "latency_ms": 1039
+    },
+    "q09": {
+      "asked_at": "2026-12-25T10:13:58+00:00",
+      "model": "openai/gpt-oss-120b",
+      "engine": "model",
+      "answer_engine": "model",
+      "intent": "database",
+      "sql": "SELECT id AS customer_id, name AS customer_name, email AS customer_email, country AS customer_country, segment AS customer_segment FROM customers WHERE segment = 'mid-market' AND customers.tenant_code = 'demo' LIMIT 200",
+      "rows": [],
+      "answer": "No matching rows were found.",
+      "latency_ms": 1120
+    },
+    "q10": {
+      "asked_at": "2026-12-25T10:14:17+00:00",
+      "model": "openai/gpt-oss-120b",
+      "engine": "model",
+      "answer_engine": "model",
+      "intent": "database",
+      "sql": "SELECT COUNT(DISTINCT country) AS distinct_countries FROM customers WHERE customers.tenant_code = 'demo' LIMIT 200",
+      "rows": [
+        {
+          "distinct_countries": 4
+        }
+      ],
+      "answer": "4 distinct countries.",
+      "latency_ms": 912
+    },
+    "q11": {
+      "asked_at": "2026-12-25T10:14:36+00:00",
+      "model": "openai/gpt-oss-120b",
+      "engine": "model",
+      "answer_engine": "model",
+      "intent": "database",
+      "sql": "SELECT COUNT(*) AS invoice_count FROM invoices WHERE invoice_value > 1000000 AND invoices.tenant_code = 'demo' LIMIT 200",
+      "rows": [
+        {
+          "invoice_count": 5
+        }
+      ],
+      "answer": "5 invoices are worth more than 1 million.",
+      "latency_ms": 890
+    },
+    "q12": {
+      "asked_at": "2026-12-25T10:14:55+00:00",
+      "model": "openai/gpt-oss-120b",
+      "engine": "model",
+      "answer_engine": "model",
+      "intent": "database",
+      "sql": "SELECT SUM(invoice_value) AS total_unpaid_value FROM invoices WHERE status <> 'paid' AND invoices.tenant_code = 'demo' LIMIT 200",
+      "rows": [
+        {
+          "total_unpaid_value": 4560000.0
+        }
+      ],
+      "answer": "The total value of invoices that have not been paid yet is 4,560,000.0.",
+      "latency_ms": 1190
+    },
+    "q13": {
+      "asked_at": "2026-12-25T10:15:13+00:00",
+      "model": "openai/gpt-oss-120b",
+      "engine": "model",
+      "answer_engine": "model",
+      "intent": "database",
+      "sql": "SELECT country, COUNT(*) AS customer_count FROM customers WHERE customers.tenant_code = 'demo' GROUP BY country LIMIT 200",
+      "rows": [
+        {
+          "country": "Egypt",
+          "customer_count": 3
+        },
+        {
+          "country": "Jordan",
+          "customer_count": 1
+        },
+        {
+          "country": "Saudi Arabia",
+          "customer_count": 1
+        },
+        {
+          "country": "UAE",
+          "customer_count": 1
+        }
+      ],
+      "answer": "Egypt: 3 customers  \nJordan: 1 customer  \nSaudi Arabia: 1 customer  \nUAE: 1 customer",
+      "latency_ms": 1046
     }
   }
 }
