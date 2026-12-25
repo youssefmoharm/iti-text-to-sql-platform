@@ -1,7 +1,7 @@
 import pytest
 
 from app.api.routes import mask_rows
-from app.services.core import UnsafeSQL, classify, local_embedding, similarity, validate_sql
+from app.services.core import UnsafeSQL, classify, local_embedding, similarity, validate_sql, unique_names
 
 
 ALLOWED = {"invoices": ["id", "tenant_code", "invoice_value", "status"]}
@@ -206,3 +206,70 @@ def test_masked_column_cannot_be_derived(query):
 def test_mask_rows_matches_postgres_folded_alias():
     rows = [{"contact": "someone@example.com", "name": "A"}]
     assert mask_rows(rows, {"Contact": "partial"})[0] == {"contact": "so***om", "name": "A"}
+
+
+# Subqueries, CTEs, repeated names and outer joins
+
+HIDDEN = {"employees": ["id", "name", "tenant_code"], "invoices": ["id", "customer_id", "invoice_value", "tenant_code"]}
+
+
+@pytest.mark.parametrize("query", [
+    "SELECT AVG(n) AS a FROM (SELECT customer_id, COUNT(*) AS n FROM invoices GROUP BY customer_id) s",
+    "SELECT t.n FROM (SELECT COUNT(*) AS n FROM invoices) t",
+    "WITH t AS (SELECT customer_id, SUM(invoice_value) AS total FROM invoices GROUP BY customer_id) SELECT MAX(t.total) AS m FROM t",
+    "WITH a AS (SELECT id FROM employees), b AS (SELECT a.id FROM a) SELECT b.id FROM b JOIN employees e ON e.id = b.id",
+    "WITH RECURSIVE r AS (SELECT id FROM employees UNION ALL SELECT e.id FROM employees e JOIN r ON r.id = e.id) SELECT r.id FROM r",
+    "WITH t(x) AS (SELECT id FROM employees) SELECT x FROM t",
+    "SELECT e.name FROM employees e WHERE EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = e.id)",
+    "SELECT id FROM employees UNION SELECT id FROM invoices ORDER BY id",
+])
+def test_subqueries_and_ctes_are_allowed(query):
+    sql, _ = validate_sql(query, HIDDEN, row_filters={"employees": {"tenant_code": "demo"}, "invoices": {"tenant_code": "demo"}})
+    tables = sum(sql.count(f"FROM {t}") + sql.count(f"JOIN {t}") for t in HIDDEN)
+    assert sql.count("tenant_code = 'demo'") == tables
+
+
+# employees.secret and the payroll table exist in the source database but are not permitted.
+@pytest.mark.parametrize("query", [
+    "SELECT t.secret FROM employees t",
+    "SELECT t.secret FROM (SELECT secret FROM employees) t",
+    "SELECT t.secret FROM employees t WHERE EXISTS (SELECT 1 FROM (SELECT 1 AS secret) t)",
+    "SELECT (SELECT secret FROM employees LIMIT 1) AS x FROM (SELECT 1 AS secret) t",
+    "SELECT (SELECT t.secret FROM employees T LIMIT 1) AS x FROM (SELECT 1 AS secret) t",
+    "SELECT (SELECT s.v FROM (SELECT t.secret AS v) s, (SELECT 1 AS secret) t) AS x FROM employees t",
+    "SELECT p.x FROM payroll p, (WITH payroll AS (SELECT 1 AS x) SELECT x FROM payroll) q",
+    "WITH a AS (SELECT x FROM payroll), payroll AS (SELECT 1 AS x) SELECT a.x FROM a",
+    "WITH payroll AS (SELECT x FROM payroll) SELECT x FROM payroll",
+    "WITH payroll AS (SELECT 1 AS x) SELECT p.x FROM public.payroll p",
+    'WITH "Payroll" AS (SELECT 1 AS x) SELECT p.x FROM payroll p',
+    "SELECT t.a FROM employees AS t(a, b, c)",
+    "SELECT secret FROM employees e, (SELECT 1 AS secret) t(a)",
+    'SELECT secret FROM employees e, (SELECT 1 AS "SECRET") t',
+    "WITH t(a) AS (SELECT 1 AS secret) SELECT secret FROM employees e, t",
+])
+def test_scoping_cannot_reach_hidden_columns_or_tables(query):
+    with pytest.raises(UnsafeSQL):
+        validate_sql(query, HIDDEN)
+
+
+def test_column_rules_cannot_be_escaped_through_a_subquery():
+    rules = {"invoices": {"invoice_value": {"can_filter": True, "can_aggregate": False}}}
+    for query in ("SELECT SUM(v) AS s FROM (SELECT invoice_value AS v FROM invoices) t",
+                  "WITH t AS (SELECT invoice_value AS v FROM invoices) SELECT SUM(v) AS s FROM t"):
+        with pytest.raises(UnsafeSQL, match="Restricted column"):
+            validate_sql(query, HIDDEN, column_rules=rules)
+
+
+def test_outer_join_keeps_rows_without_a_match():
+    sql, _ = validate_sql("SELECT e.name FROM employees e LEFT JOIN invoices i ON i.customer_id = e.id WHERE i.id IS NULL",
+                          HIDDEN, row_filters={"employees": {"tenant_code": "demo"}, "invoices": {"tenant_code": "demo"}})
+    assert "(SELECT * FROM invoices WHERE invoices.tenant_code = 'demo') AS i" in sql
+    assert "(SELECT * FROM employees WHERE employees.tenant_code = 'demo') AS e" in sql
+    assert "i.tenant_code" not in sql
+
+
+def test_repeated_column_names_are_kept_and_stay_masked():
+    names = unique_names(["name", "name", "name_2", "Name", "total"])
+    assert len({n.lower() for n in names}) == 5 and names[0] == "name" and names[2] == "name_2"
+    row = dict(zip(unique_names(["email", "email"]), ["someone@x.com", "other@x.com"]))
+    assert set(mask_rows([row], {"email": "full"})[0].values()) == {"***"}

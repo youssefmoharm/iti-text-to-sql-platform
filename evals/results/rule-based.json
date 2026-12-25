@@ -1,0 +1,1007 @@
+{
+ "generator": "rule-based",
+ "fingerprint": "2a6c8651de8cbb86",
+ "results": [
+  {
+   "id": "s01",
+   "db": "sales",
+   "kind": "single table",
+   "question": "How many customers do we have?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"customers\"",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s02",
+   "db": "sales",
+   "kind": "single table",
+   "question": "What is the total value of all invoices?",
+   "engine": "rules",
+   "sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\"",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s03",
+   "db": "sales",
+   "kind": "single table",
+   "question": "What is the average invoice value?",
+   "engine": "rules",
+   "sql": "SELECT AVG(\"invoices\".\"invoice_value\") AS average_invoice_value FROM \"invoices\"",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s04",
+   "db": "sales",
+   "kind": "single table",
+   "question": "How many invoices are overdue?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"invoices\" WHERE \"invoices\".\"status\" = 'overdue'",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s05",
+   "db": "sales",
+   "kind": "single table",
+   "question": "List the names of our customers in Jordan.",
+   "engine": "rules",
+   "sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s06",
+   "db": "sales",
+   "kind": "single table",
+   "question": "How many different countries are our customers in?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"customers\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s07",
+   "db": "sales",
+   "kind": "single table",
+   "question": "What is the value of our largest single invoice?",
+   "engine": "rules",
+   "sql": "SELECT MAX(\"invoices\".\"invoice_value\") AS max_invoice_value FROM \"invoices\"",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s08",
+   "db": "sales",
+   "kind": "single table",
+   "question": "What is the total value of paid invoices?",
+   "engine": "rules",
+   "sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" WHERE \"invoices\".\"status\" = 'paid'",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s09",
+   "db": "sales",
+   "kind": "single table",
+   "question": "How many orders were cancelled?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"orders\" WHERE \"orders\".\"status\" = 'cancelled'",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s10",
+   "db": "sales",
+   "kind": "single table",
+   "question": "How many customers are in each segment?",
+   "engine": "rules",
+   "sql": "SELECT \"customers\".\"segment\", COUNT(*) AS count FROM \"customers\" GROUP BY \"customers\".\"segment\" ORDER BY count DESC",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s11",
+   "db": "sales",
+   "kind": "join",
+   "question": "What is the total invoice value by country?",
+   "engine": "rules",
+   "sql": "SELECT \"customers\".\"country\", SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" JOIN \"customers\" ON \"customers\".\"id\" = \"invoices\".\"customer_id\" GROUP BY \"customers\".\"country\" ORDER BY total_invoice_value DESC",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s12",
+   "db": "sales",
+   "kind": "single table",
+   "question": "How many invoices are there for each status?",
+   "engine": "rules",
+   "sql": "SELECT \"invoices\".\"status\", COUNT(*) AS count FROM \"invoices\" GROUP BY \"invoices\".\"status\" ORDER BY count DESC",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s13",
+   "db": "sales",
+   "kind": "single table",
+   "question": "What is the average order amount for each order status?",
+   "engine": "rules",
+   "sql": "SELECT AVG(\"orders\".\"amount\") AS average_amount FROM \"orders\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s14",
+   "db": "sales",
+   "kind": "join",
+   "question": "Who are our top 5 customers by total invoice value?",
+   "engine": "rules",
+   "sql": "SELECT \"customers\".\"name\", SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" JOIN \"customers\" ON \"customers\".\"id\" = \"invoices\".\"customer_id\" GROUP BY \"customers\".\"name\" ORDER BY total_invoice_value DESC LIMIT 5",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s15",
+   "db": "sales",
+   "kind": "join",
+   "question": "Which customer has the highest total order amount?",
+   "engine": "rules",
+   "sql": "SELECT SUM(\"orders\".\"amount\") AS total_amount FROM \"orders\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s16",
+   "db": "sales",
+   "kind": "dates",
+   "question": "How much did we invoice in 2026?",
+   "engine": "rules",
+   "sql": "SELECT \"invoices\".\"id\", \"invoices\".\"customer_id\", \"invoices\".\"invoice_value\", \"invoices\".\"status\", \"invoices\".\"issued_on\" FROM \"invoices\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s17",
+   "db": "sales",
+   "kind": "dates",
+   "question": "How many invoices were issued in October 2026?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"invoices\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s18",
+   "db": "sales",
+   "kind": "dates",
+   "question": "Show the total invoice value for each month of 2026.",
+   "engine": "rules",
+   "sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s19",
+   "db": "sales",
+   "kind": "dates",
+   "question": "How many orders were placed in the first quarter of 2026?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"orders\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s20",
+   "db": "sales",
+   "kind": "missing or excluded",
+   "question": "Which customers have never been invoiced?",
+   "engine": "rules",
+   "sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s21",
+   "db": "sales",
+   "kind": "join",
+   "question": "Which customers have at least one overdue invoice?",
+   "engine": "rules",
+   "sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s22",
+   "db": "sales",
+   "kind": "missing or excluded",
+   "question": "What is the total value of invoices that have not been paid yet?",
+   "engine": "rules",
+   "sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s23",
+   "db": "sales",
+   "kind": "missing or excluded",
+   "question": "Which customers have been invoiced but never placed an order?",
+   "engine": "rules",
+   "sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s24",
+   "db": "sales",
+   "kind": "join",
+   "question": "Which countries have a total invoice value above 30 million?",
+   "engine": "rules",
+   "sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s25",
+   "db": "sales",
+   "kind": "multi-step",
+   "question": "What percentage of our invoices are overdue?",
+   "engine": "rules",
+   "sql": "SELECT \"invoices\".\"id\", \"invoices\".\"customer_id\", \"invoices\".\"invoice_value\", \"invoices\".\"status\", \"invoices\".\"issued_on\" FROM \"invoices\" WHERE \"invoices\".\"status\" = 'overdue'",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s26",
+   "db": "sales",
+   "kind": "multi-step",
+   "question": "Which customers have an average invoice value above the overall average invoice value?",
+   "engine": "rules",
+   "sql": "SELECT AVG(\"invoices\".\"invoice_value\") AS average_invoice_value FROM \"invoices\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s27",
+   "db": "sales",
+   "kind": "multi-step",
+   "question": "For each country, show the total invoice value and the total order amount.",
+   "engine": "rules",
+   "sql": "SELECT \"customers\".\"country\", SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" JOIN \"customers\" ON \"customers\".\"id\" = \"invoices\".\"customer_id\" GROUP BY \"customers\".\"country\" ORDER BY total_invoice_value DESC",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s28",
+   "db": "sales",
+   "kind": "join",
+   "question": "What is the largest invoice value in each country?",
+   "engine": "rules",
+   "sql": "SELECT \"customers\".\"country\", MAX(\"invoices\".\"invoice_value\") AS max_invoice_value FROM \"invoices\" JOIN \"customers\" ON \"customers\".\"id\" = \"invoices\".\"customer_id\" GROUP BY \"customers\".\"country\" ORDER BY max_invoice_value DESC",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s29",
+   "db": "sales",
+   "kind": "dates",
+   "question": "When was our most recent invoice issued?",
+   "engine": "rules",
+   "sql": "SELECT \"invoices\".\"id\", \"invoices\".\"customer_id\", \"invoices\".\"invoice_value\", \"invoices\".\"status\", \"invoices\".\"issued_on\" FROM \"invoices\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s30",
+   "db": "sales",
+   "kind": "single table",
+   "question": "How many enterprise customers do we have in Egypt?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"customers\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s31",
+   "db": "sales",
+   "kind": "join",
+   "question": "What is the total value of paid invoices from mid-market customers?",
+   "engine": "rules",
+   "sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" WHERE \"invoices\".\"status\" = 'paid'",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s32",
+   "db": "sales",
+   "kind": "join",
+   "question": "How many overdue invoices are there in each country?",
+   "engine": "rules",
+   "sql": "SELECT \"customers\".\"country\", COUNT(*) AS count FROM \"invoices\" JOIN \"customers\" ON \"customers\".\"id\" = \"invoices\".\"customer_id\" WHERE \"invoices\".\"status\" = 'overdue' GROUP BY \"customers\".\"country\" ORDER BY count DESC",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s33",
+   "db": "sales",
+   "kind": "join",
+   "question": "Which customers have more than 10 invoices?",
+   "engine": "rules",
+   "sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s34",
+   "db": "sales",
+   "kind": "dates",
+   "question": "Which month of 2026 had the highest total invoice value?",
+   "engine": "rules",
+   "sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s35",
+   "db": "sales",
+   "kind": "join",
+   "question": "Show the total amount of completed orders by customer segment, from highest to lowest.",
+   "engine": "rules",
+   "sql": "SELECT \"customers\".\"name\", SUM(\"orders\".\"amount\") AS total_amount FROM \"orders\" JOIN \"customers\" ON \"customers\".\"id\" = \"orders\".\"customer_id\" WHERE \"orders\".\"status\" = 'completed' GROUP BY \"customers\".\"name\" ORDER BY total_amount DESC",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s36",
+   "db": "sales",
+   "kind": "multi-step",
+   "question": "Among customers with at least one invoice, what is the average number of invoices per customer?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"customers\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s37",
+   "db": "sales",
+   "kind": "multi-step",
+   "question": "What percentage of our total invoice value comes from customers in Egypt?",
+   "engine": "rules",
+   "sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s38",
+   "db": "sales",
+   "kind": "multi-step",
+   "question": "What is the difference between the total value of paid invoices and the total amount of completed orders?",
+   "engine": "rules",
+   "sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" WHERE \"invoices\".\"status\" = 'paid'",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s39",
+   "db": "sales",
+   "kind": "dates",
+   "question": "How many more invoices did we issue in 2025 than in 2026?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"invoices\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "s40",
+   "db": "sales",
+   "kind": "join",
+   "question": "List pending orders above 500,000 with the customer name and the amount.",
+   "engine": "rules",
+   "sql": "SELECT \"orders\".\"id\", \"orders\".\"customer_id\", \"orders\".\"amount\", \"orders\".\"status\", \"orders\".\"ordered_on\" FROM \"orders\" WHERE \"orders\".\"status\" = 'pending'",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c01",
+   "db": "company",
+   "kind": "single table",
+   "question": "How many employees do we have?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"employees\"",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c02",
+   "db": "company",
+   "kind": "single table",
+   "question": "What is the average salary?",
+   "engine": "rules",
+   "sql": "SELECT \"employees\".\"id\", \"employees\".\"full_name\", \"employees\".\"job_title\", \"employees\".\"department_id\", \"employees\".\"manager_id\", \"employees\".\"hired_on\", \"employees\".\"salary\" FROM \"employees\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c03",
+   "db": "company",
+   "kind": "join",
+   "question": "How many employees work in each department?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"departments\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c04",
+   "db": "company",
+   "kind": "join",
+   "question": "What is the average salary in the Engineering department?",
+   "engine": "rules",
+   "sql": "SELECT \"departments\".\"id\", \"departments\".\"name\", \"departments\".\"budget\" FROM \"departments\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c05",
+   "db": "company",
+   "kind": "single table",
+   "question": "Who is the highest paid employee?",
+   "engine": "rules",
+   "sql": "SELECT \"employees\".\"id\", \"employees\".\"full_name\", \"employees\".\"job_title\", \"employees\".\"department_id\", \"employees\".\"manager_id\", \"employees\".\"hired_on\", \"employees\".\"salary\" FROM \"employees\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c06",
+   "db": "company",
+   "kind": "single table",
+   "question": "List our departments and their budgets, largest budget first.",
+   "engine": "rules",
+   "sql": "SELECT \"departments\".\"id\", \"departments\".\"name\", \"departments\".\"budget\" FROM \"departments\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c07",
+   "db": "company",
+   "kind": "join",
+   "question": "Which employees report directly to the Chief Executive?",
+   "engine": "rules",
+   "sql": "SELECT \"employees\".\"id\", \"employees\".\"full_name\", \"employees\".\"job_title\", \"employees\".\"department_id\", \"employees\".\"manager_id\", \"employees\".\"hired_on\", \"employees\".\"salary\" FROM \"employees\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c08",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "Which employees earn more than their manager?",
+   "engine": "rules",
+   "sql": "SELECT \"employees\".\"id\", \"employees\".\"full_name\", \"employees\".\"job_title\", \"employees\".\"department_id\", \"employees\".\"manager_id\", \"employees\".\"hired_on\", \"employees\".\"salary\" FROM \"employees\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c09",
+   "db": "company",
+   "kind": "dates",
+   "question": "How many employees were hired in 2024?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"employees\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c10",
+   "db": "company",
+   "kind": "dates",
+   "question": "Who has been with the company the longest?",
+   "engine": "rules",
+   "sql": "SELECT \"categories\".\"id\", \"categories\".\"name\" FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c11",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "Who is the highest paid employee in each department?",
+   "engine": "rules",
+   "sql": "SELECT \"departments\".\"id\", \"departments\".\"name\", \"departments\".\"budget\" FROM \"departments\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c12",
+   "db": "company",
+   "kind": "join",
+   "question": "Which departments spend more than 500,000 on salaries in total?",
+   "engine": "rules",
+   "sql": "SELECT \"departments\".\"id\", \"departments\".\"name\", \"departments\".\"budget\" FROM \"departments\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c13",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "How many employees earn more than the company average salary?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"employees\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c14",
+   "db": "company",
+   "kind": "join",
+   "question": "Which manager has the most direct reports?",
+   "engine": "rules",
+   "sql": "SELECT \"categories\".\"id\", \"categories\".\"name\" FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c15",
+   "db": "company",
+   "kind": "single table",
+   "question": "How many products are discontinued?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"products\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c16",
+   "db": "company",
+   "kind": "single table",
+   "question": "What is our most expensive product that is still being sold?",
+   "engine": "rules",
+   "sql": "SELECT \"products\".\"id\", \"products\".\"sku\", \"products\".\"name\", \"products\".\"category_id\", \"products\".\"supplier_id\", \"products\".\"unit_price\", \"products\".\"discontinued\" FROM \"products\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c17",
+   "db": "company",
+   "kind": "join",
+   "question": "How many products do we have in each category?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c18",
+   "db": "company",
+   "kind": "join",
+   "question": "What is the average product price by category?",
+   "engine": "rules",
+   "sql": "SELECT \"categories\".\"name\", AVG(\"products\".\"unit_price\") AS average_unit_price FROM \"products\" JOIN \"categories\" ON \"categories\".\"id\" = \"products\".\"category_id\" GROUP BY \"categories\".\"name\" ORDER BY average_unit_price DESC",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c19",
+   "db": "company",
+   "kind": "join",
+   "question": "List the products supplied by German suppliers.",
+   "engine": "rules",
+   "sql": "SELECT \"products\".\"id\", \"products\".\"sku\", \"products\".\"name\", \"products\".\"category_id\", \"products\".\"supplier_id\", \"products\".\"unit_price\", \"products\".\"discontinued\" FROM \"products\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c20",
+   "db": "company",
+   "kind": "missing or excluded",
+   "question": "Which suppliers don't supply any products?",
+   "engine": "rules",
+   "sql": "SELECT \"products\".\"id\", \"products\".\"sku\", \"products\".\"name\", \"products\".\"category_id\", \"products\".\"supplier_id\", \"products\".\"unit_price\", \"products\".\"discontinued\" FROM \"products\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c21",
+   "db": "company",
+   "kind": "missing or excluded",
+   "question": "Which products have never been ordered?",
+   "engine": "rules",
+   "sql": "SELECT \"products\".\"id\", \"products\".\"sku\", \"products\".\"name\", \"products\".\"category_id\", \"products\".\"supplier_id\", \"products\".\"unit_price\", \"products\".\"discontinued\" FROM \"products\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c22",
+   "db": "company",
+   "kind": "join",
+   "question": "How many units do we have in stock in Alexandria?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"stock\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c23",
+   "db": "company",
+   "kind": "join",
+   "question": "What is the total stock in each warehouse city?",
+   "engine": "rules",
+   "sql": "SELECT SUM(\"stock\".\"quantity\") AS total_quantity FROM \"stock\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c24",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "What percentage of its capacity is each warehouse using?",
+   "engine": "rules",
+   "sql": "SELECT \"warehouses\".\"id\", \"warehouses\".\"city\", \"warehouses\".\"capacity\" FROM \"warehouses\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c25",
+   "db": "company",
+   "kind": "join",
+   "question": "What is the total value of our stock at current product prices?",
+   "engine": "rules",
+   "sql": "SELECT SUM(\"products\".\"unit_price\") AS total_unit_price FROM \"products\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c26",
+   "db": "company",
+   "kind": "join",
+   "question": "Which five products have the most units in stock across all warehouses?",
+   "engine": "rules",
+   "sql": "SELECT \"products\".\"id\", \"products\".\"sku\", \"products\".\"name\", \"products\".\"category_id\", \"products\".\"supplier_id\", \"products\".\"unit_price\", \"products\".\"discontinued\" FROM \"products\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c27",
+   "db": "company",
+   "kind": "join",
+   "question": "Which discontinued products do we still have in stock?",
+   "engine": "rules",
+   "sql": "SELECT \"products\".\"id\", \"products\".\"sku\", \"products\".\"name\", \"products\".\"category_id\", \"products\".\"supplier_id\", \"products\".\"unit_price\", \"products\".\"discontinued\" FROM \"products\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c28",
+   "db": "company",
+   "kind": "single table",
+   "question": "How many orders came through each sales channel?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"sales_orders\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c29",
+   "db": "company",
+   "kind": "single table",
+   "question": "How many delivered orders were placed online?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c30",
+   "db": "company",
+   "kind": "dates",
+   "question": "How many orders were placed on each day of the first week of March 2026 (1 to 7 March)?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c31",
+   "db": "company",
+   "kind": "dates",
+   "question": "How many orders did we get between 1 June 2026 and 30 June 2026, including both days?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c32",
+   "db": "company",
+   "kind": "dates",
+   "question": "Compare the number of orders in 2025 and 2026.",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c33",
+   "db": "company",
+   "kind": "single table",
+   "question": "What is the total sales value after discount?",
+   "engine": "rules",
+   "sql": "SELECT \"categories\".\"id\", \"categories\".\"name\" FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c34",
+   "db": "company",
+   "kind": "join",
+   "question": "What is the total sales value after discount, leaving out cancelled orders?",
+   "engine": "rules",
+   "sql": "SELECT \"categories\".\"id\", \"categories\".\"name\" FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c35",
+   "db": "company",
+   "kind": "join",
+   "question": "Rank the product categories by total units ordered, highest first.",
+   "engine": "rules",
+   "sql": "SELECT \"categories\".\"id\", \"categories\".\"name\" FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c36",
+   "db": "company",
+   "kind": "join",
+   "question": "Which 3 customers ordered the most units in total?",
+   "engine": "rules",
+   "sql": "SELECT \"categories\".\"id\", \"categories\".\"name\" FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c37",
+   "db": "company",
+   "kind": "join",
+   "question": "Which salesperson handled the most orders?",
+   "engine": "rules",
+   "sql": "SELECT \"categories\".\"id\", \"categories\".\"name\" FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c38",
+   "db": "company",
+   "kind": "missing or excluded",
+   "question": "Which employees in the Sales department have never handled an order?",
+   "engine": "rules",
+   "sql": "SELECT \"departments\".\"id\", \"departments\".\"name\", \"departments\".\"budget\" FROM \"departments\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c39",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "What is the average number of products (order lines) per order?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"order_lines\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c40",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "What is the average order value after discount?",
+   "engine": "rules",
+   "sql": "SELECT \"categories\".\"id\", \"categories\".\"name\" FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c41",
+   "db": "company",
+   "kind": "single table",
+   "question": "What is the largest order by total value after discount? Show the order id and its value.",
+   "engine": "rules",
+   "sql": "SELECT SUM(\"order_lines\".\"quantity\") AS total_quantity FROM \"order_lines\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c42",
+   "db": "company",
+   "kind": "single table",
+   "question": "How many returns were there for each reason?",
+   "engine": "rules",
+   "sql": "SELECT \"returns\".\"reason\", COUNT(*) AS count FROM \"returns\" GROUP BY \"returns\".\"reason\" ORDER BY count DESC",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c43",
+   "db": "company",
+   "kind": "single table",
+   "question": "How much have we refunded in total?",
+   "engine": "rules",
+   "sql": "SELECT \"categories\".\"id\", \"categories\".\"name\" FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c44",
+   "db": "company",
+   "kind": "dates",
+   "question": "How much did we refund in 2026 for damaged items?",
+   "engine": "rules",
+   "sql": "SELECT \"categories\".\"id\", \"categories\".\"name\" FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c45",
+   "db": "company",
+   "kind": "join",
+   "question": "What is the total refund amount by product category?",
+   "engine": "rules",
+   "sql": "SELECT \"categories\".\"id\", \"categories\".\"name\" FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c46",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "What percentage of order lines were returned?",
+   "engine": "rules",
+   "sql": "SELECT \"order_lines\".\"id\", \"order_lines\".\"order_id\", \"order_lines\".\"product_id\", \"order_lines\".\"quantity\", \"order_lines\".\"unit_price\", \"order_lines\".\"discount_percent\" FROM \"order_lines\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c47",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "What percentage of all orders were cancelled?",
+   "engine": "rules",
+   "sql": "SELECT \"categories\".\"id\", \"categories\".\"name\" FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c48",
+   "db": "company",
+   "kind": "join",
+   "question": "What is the best-selling product by units in the Kitchen category?",
+   "engine": "rules",
+   "sql": "SELECT \"categories\".\"id\", \"categories\".\"name\" FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c49",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "What is the best-selling product by units in each category?",
+   "engine": "rules",
+   "sql": "SELECT \"categories\".\"id\", \"categories\".\"name\" FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c50",
+   "db": "company",
+   "kind": "join",
+   "question": "Which suppliers supply products in more than 3 different categories?",
+   "engine": "rules",
+   "sql": "SELECT \"categories\".\"id\", \"categories\".\"name\" FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c51",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "Which products cost more than the average price of their own category?",
+   "engine": "rules",
+   "sql": "SELECT AVG(\"products\".\"unit_price\") AS average_unit_price FROM \"products\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c52",
+   "db": "company",
+   "kind": "join",
+   "question": "How many products do we buy from each supplier country?",
+   "engine": "rules",
+   "sql": "SELECT \"suppliers\".\"name\", COUNT(*) AS count FROM \"products\" JOIN \"suppliers\" ON \"suppliers\".\"id\" = \"products\".\"supplier_id\" GROUP BY \"suppliers\".\"name\" ORDER BY count DESC",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c53",
+   "db": "company",
+   "kind": "single table",
+   "question": "Which products cost between 100 and 150?",
+   "engine": "rules",
+   "sql": "SELECT \"products\".\"id\", \"products\".\"sku\", \"products\".\"name\", \"products\".\"category_id\", \"products\".\"supplier_id\", \"products\".\"unit_price\", \"products\".\"discontinued\" FROM \"products\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c54",
+   "db": "company",
+   "kind": "single table",
+   "question": "Find all products with \"lamp\" in the name.",
+   "engine": "rules",
+   "sql": "SELECT \"products\".\"id\", \"products\".\"sku\", \"products\".\"name\", \"products\".\"category_id\", \"products\".\"supplier_id\", \"products\".\"unit_price\", \"products\".\"discontinued\" FROM \"products\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c55",
+   "db": "company",
+   "kind": "missing or excluded",
+   "question": "Which products are not stocked in the Cairo warehouse at all?",
+   "engine": "rules",
+   "sql": "SELECT \"products\".\"id\", \"products\".\"sku\", \"products\".\"name\", \"products\".\"category_id\", \"products\".\"supplier_id\", \"products\".\"unit_price\", \"products\".\"discontinued\" FROM \"products\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c56",
+   "db": "company",
+   "kind": "dates",
+   "question": "What was the total sales value after discount for each quarter of 2025?",
+   "engine": "rules",
+   "sql": "SELECT \"categories\".\"id\", \"categories\".\"name\" FROM \"categories\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c57",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "What is the median salary?",
+   "engine": "rules",
+   "sql": "SELECT \"employees\".\"id\", \"employees\".\"full_name\", \"employees\".\"job_title\", \"employees\".\"department_id\", \"employees\".\"manager_id\", \"employees\".\"hired_on\", \"employees\".\"salary\" FROM \"employees\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c58",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "What is the second highest salary in the company?",
+   "engine": "rules",
+   "sql": "SELECT \"employees\".\"id\", \"employees\".\"full_name\", \"employees\".\"job_title\", \"employees\".\"department_id\", \"employees\".\"manager_id\", \"employees\".\"hired_on\", \"employees\".\"salary\" FROM \"employees\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c59",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "How many products were ordered in January 2026 but not in February 2026?",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"products\"",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c60",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "Show the number of orders and the average discount percent of their order lines for each sales channel.",
+   "engine": "rules",
+   "sql": "SELECT COUNT(*) AS count FROM \"order_lines\"",
+   "outcome": "wrong_result",
+   "error": null
+  }
+ ],
+ "finished_at": "2026-12-25T03:35:08+00:00"
+}

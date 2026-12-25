@@ -1,4 +1,6 @@
-import csv, hashlib, io, json, logging, math, re, time
+import csv, hashlib, io, json, logging, math, re, threading, time
+from collections import OrderedDict
+from contextvars import ContextVar
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -33,11 +35,81 @@ def discover(c):
         with conn.cursor() as cur:
             params={"schemas":list((c.connection_options or {}).get("schemas") or []) or None}
             cur.execute(q,params); columns=cur.fetchall(); cur.execute(key_q,params); keys=cur.fetchall(); return {"columns":columns,"keys":keys}
-def _column_sources(col,aliases,allowed):
-    if col.table:
-        source=aliases.get(col.table,col.table)
-        return [source] if source in allowed and col.name in allowed[source] else []
-    return [table for table,columns in allowed.items() if col.name in columns]
+def _fold(identifier):
+    """The name Postgres uses: unquoted identifiers are folded to lower case."""
+    return identifier.name if identifier.args.get("quoted") else identifier.name.lower()
+def _cte_references(tree):
+    """Return the ids of the Table nodes that read a CTE instead of a real table.
+
+    Only one WITH clause, at the start of the statement, is accepted. Postgres treats a name
+    that is out of a CTE's reach as a real table, so nested or out-of-order WITH clauses could
+    otherwise pass off an unauthorized table as a CTE."""
+    ctes=list(tree.find_all(exp.CTE)); order={}
+    for i,cte in enumerate(ctes):
+        if cte.parent.parent is not tree: raise UnsafeSQL("WITH is only allowed at the start of the query")
+        name=_fold(cte.args["alias"].this)
+        if name in order: raise UnsafeSQL(f"Duplicate CTE name: {name}")
+        order[name]=i
+    position={id(cte):i for i,cte in enumerate(ctes)}; references=set()
+    for table in tree.find_all(exp.Table):
+        name=_fold(table.this) if isinstance(table.this,exp.Identifier) else None
+        if name not in order or table.db: continue
+        inside=table.find_ancestor(exp.CTE)
+        if inside is not None and order[name]>=position[id(inside)] and not (order[name]==position[id(inside)] and inside.parent.args.get("recursive")):
+            raise UnsafeSQL(f"CTE used before it is defined: {name}")
+        references.add(id(table))
+    return references
+def _output_names(query,renamed=()):
+    """Column names that a subquery or CTE body exposes, in order. None stands for a name only Postgres knows."""
+    while isinstance(query,(exp.Subquery,exp.SetOperation)): query=query.this
+    names=[]
+    for e in query.expressions if isinstance(query,exp.Select) else []:
+        identifier=e.args.get("alias") if isinstance(e,exp.Alias) else e.this if isinstance(e,exp.Column) else None
+        names.append(_fold(identifier) if isinstance(identifier,exp.Identifier) else None)
+    return [*renamed,*names[len(renamed):]]
+def _renamed_columns(node):
+    alias=node.args.get("alias"); return [_fold(c) for c in alias.args.get("columns") or []] if isinstance(alias,exp.TableAlias) else []
+class _Relation:
+    """One FROM item: a permitted table, or a derived one (subquery or CTE) that is validated on its own."""
+    def __init__(self,node,cte_references,cte_outputs):
+        self.name=node.alias_or_name.lower(); self.table=None; self.columns=[]; renamed=_renamed_columns(node)
+        if isinstance(node,exp.Subquery): self.columns=_output_names(node.this,renamed)
+        elif id(node) in cte_references: names=cte_outputs[_fold(node.this)]; self.columns=[*renamed,*names[len(renamed):]]
+        elif renamed: raise UnsafeSQL("Column aliases on a table are not supported")
+        else: self.table=node.name
+    def exposes(self,column,allowed): return column.name in allowed[self.table] if self.table else _fold(column.this) in self.columns
+def _relations(tree,cte_references):
+    """Map each SELECT to the relations in its own FROM and JOIN clauses."""
+    outputs={_fold(c.args["alias"].this):_output_names(c.this,_renamed_columns(c)) for c in tree.find_all(exp.CTE)}; scopes={}
+    for node in tree.find_all(exp.Table,exp.Subquery):
+        if isinstance(node,exp.Subquery) and not node.alias: continue
+        scopes.setdefault(id(node.find_ancestor(exp.Select)),[]).append(_Relation(node,cte_references,outputs))
+    return scopes
+def _resolve(col,scopes,allowed):
+    """Return the permitted relation a column reads, or raise.
+
+    Postgres binds a name to the innermost scope that has it. The validator doesn't know about
+    hidden columns, so it stays on the strict side: every enclosing relation a qualifier could
+    mean must expose the column, and an unqualified name must come from its own SELECT."""
+    own=col.find_ancestor(exp.Select)
+    if not col.table:
+        found=[r for r in scopes.get(id(own),[]) if r.exposes(col,allowed)]
+        if len(found)>1: raise UnsafeSQL(f"Ambiguous unqualified column: {col.name}")
+        return found[0] if found else None
+    found=[]
+    while own is not None:
+        found+=[r for r in scopes.get(id(own),[]) if r.name==col.table.lower()]; own=own.find_ancestor(exp.Select)
+    if not found or not all(r.exposes(col,allowed) for r in found): return None
+    return next((r for r in found if r.table),found[0])
+def _enclosing_subqueries(node):
+    while (node:=node.find_ancestor(exp.Subquery)) is not None: yield node
+def _names_own_output(col,tree):
+    """ORDER BY, GROUP BY and HAVING may name an output column of the same query."""
+    clause=col.find_ancestor(exp.Order,exp.Group,exp.Having)
+    if col.table or clause is None: return False
+    query=clause.parent
+    if isinstance(query,exp.SetOperation): return isinstance(col.parent,exp.Ordered) and _fold(col.this) in _output_names(query)
+    return isinstance(query,exp.Select) and col.name in {e.alias for e in query.expressions if isinstance(e,exp.Alias)}
 def referenced_columns(sql:str):
     tree=sqlglot.parse_one(sql,read="postgres"); aliases={t.alias_or_name:t.name for t in tree.find_all(exp.Table)}; tables={t.name for t in tree.find_all(exp.Table)}; refs=set()
     for col in tree.find_all(exp.Column):
@@ -64,26 +136,22 @@ def validate_sql(sql:str, allowed:dict, row_filters:dict|None=None, max_rows:int
     if not isinstance(tree,(exp.Select,exp.Union,exp.Subquery)) and not tree.find(exp.Select): raise UnsafeSQL("Only read-only SELECT/WITH queries are allowed")
     forbidden=(exp.Insert,exp.Update,exp.Delete,exp.Create,exp.Drop,exp.Alter,exp.Command,exp.Merge)
     if any(tree.find(x) for x in forbidden): raise UnsafeSQL("Destructive or administrative SQL is forbidden")
-    ctes={c.alias_or_name for c in tree.find_all(exp.CTE)}
-    if ctes & set(allowed): raise UnsafeSQL("CTE names may not shadow permitted tables")
-    tables={t.name for t in tree.find_all(exp.Table) if t.name not in ctes}
+    if {c.alias_or_name.lower() for c in tree.find_all(exp.CTE)} & {t.lower() for t in allowed}: raise UnsafeSQL("CTE names may not shadow permitted tables")
+    cte_references=_cte_references(tree)
+    tables={t.name for t in tree.find_all(exp.Table) if id(t) not in cte_references}
     if any((t.db or "").lower() in {"pg_catalog","information_schema"} for t in tree.find_all(exp.Table)): raise UnsafeSQL("System schemas are forbidden")
     missing=tables-set(allowed)
     if missing: raise UnsafeSQL(f"Unauthorized tables: {sorted(missing)}")
     stars=list(tree.find_all(exp.Star))
     if any(not isinstance(star.parent,exp.Count) for star in stars): raise UnsafeSQL("Wildcard columns are forbidden; select permitted columns explicitly")
-    table_nodes=list(tree.find_all(exp.Table)); aliases={t.alias_or_name:t.name for t in table_nodes}
-    rules=column_rules or {}; output_masks={}
-    output_aliases={a.alias for a in tree.find_all(exp.Alias) if a.alias}
+    rules=column_rules or {}; output_masks={}; scopes=_relations(tree,cte_references)
     for col in tree.find_all(exp.Column):
-        scope=col.find_ancestor(exp.Select)
-        scope_tables={t.name for t in table_nodes if t.name in tables and t.find_ancestor(exp.Select) is scope}
-        sources=_column_sources(col,aliases,{t:allowed[t] for t in scope_tables}) if not col.table else []
-        if not sources: sources=_column_sources(col,aliases,{t:allowed[t] for t in tables})
-        if not sources and not col.table and col.name in output_aliases and col.find_ancestor(exp.Order,exp.Group,exp.Having): continue
-        if not sources: raise UnsafeSQL(f"Unauthorized column: {col.sql()}")
-        if len(sources)>1 and not col.table: raise UnsafeSQL(f"Ambiguous unqualified column: {col.name}")
-        for source in sources:
+        relation=_resolve(col,scopes,allowed)
+        if relation is None:
+            if _names_own_output(col,tree): continue
+            raise UnsafeSQL(f"Unauthorized column: {col.sql()}")
+        # Columns of a subquery or CTE were checked where they were read from a real table.
+        for source in [relation.table] if relation.table else []:
             kind=(masked or {}).get(source,{}).get(col.name)
             if kind:
                 holder=col.parent if isinstance(col.parent,exp.Alias) else col
@@ -91,6 +159,8 @@ def validate_sql(sql:str, allowed:dict, row_filters:dict|None=None, max_rows:int
                     raise UnsafeSQL(f"Masked column can only be selected directly: {source}.{col.name}")
                 output_masks[holder.alias_or_name]=kind
             policy=rules.get(source,{}).get(col.name,{"can_filter":True,"can_aggregate":True})
+            derived=col.find_ancestor(exp.CTE) or any(q.alias for q in _enclosing_subqueries(col))
+            if derived and not (policy.get("can_filter",True) and policy.get("can_aggregate",True)): raise UnsafeSQL(f"Restricted column cannot be used in a subquery: {source}.{col.name}")
             if col.find_ancestor(exp.Where,exp.Having,exp.Join) and not policy.get("can_filter",True): raise UnsafeSQL(f"Column cannot be used for filtering: {source}.{col.name}")
             if col.find_ancestor(exp.AggFunc) and not policy.get("can_aggregate",True): raise UnsafeSQL(f"Column cannot be aggregated: {source}.{col.name}")
     masked_names={name.lower() for name in output_masks}
@@ -111,14 +181,24 @@ def validate_sql(sql:str, allowed:dict, row_filters:dict|None=None, max_rows:int
     # Inject mandatory row filters into every SELECT scope that reads a filtered table.
     # The table's alias is used as qualifier so aliased tables, joins, subqueries and
     # UNION branches are all constrained, not only the outermost query.
-    for table_node in list(tree.find_all(exp.Table)):
-        values=filters.get(table_node.name)
-        if not values or table_node.name in ctes: continue
-        scope=table_node.find_ancestor(exp.Select)
+    # In a SELECT with an outer join, a WHERE condition would also drop the rows that have no
+    # match, so there each table is filtered before it is joined.
+    targets=[t for t in tree.find_all(exp.Table) if id(t) not in cte_references and filters.get(t.name)]
+    for table_node in targets:
+        scope=table_node.find_ancestor(exp.Select); name=table_node.alias_or_name
         if scope is None: raise UnsafeSQL("Could not determine where to apply row filters")
-        for column,value in values.items():
+        outer_join=any(j.side and j.find_ancestor(exp.Select) is scope for j in scope.find_all(exp.Join))
+        for column in filters[table_node.name]:
             if column not in allowed.get(table_node.name,[]): raise UnsafeSQL(f"Invalid row-filter column: {table_node.name}.{column}")
-            scope.where(exp.EQ(this=exp.column(column,table=table_node.alias_or_name),expression=exp.convert(value)),copy=False)
+        def conditions(qualifier): return [exp.EQ(this=exp.column(column,table=qualifier),expression=exp.convert(value)) for column,value in filters[table_node.name].items()]
+        if outer_join:
+            alias=table_node.args.get("alias"); alias=alias.this if alias else table_node.this
+            joins=table_node.args.get("joins"); table_node.set("joins",None)
+            source=table_node.copy(); source.set("alias",None)
+            filtered=exp.select("*").from_(source).where(*conditions(table_node.name)).subquery(alias.copy())
+            if joins: filtered.set("joins",joins)
+            table_node.replace(filtered)
+        else: scope.where(*conditions(name),copy=False)
     limit=max_rows or settings.sql_max_rows
     if not tree.args.get("limit"): tree=tree.limit(limit)
     else:
@@ -127,13 +207,21 @@ def validate_sql(sql:str, allowed:dict, row_filters:dict|None=None, max_rows:int
         except Exception: tree.set("limit",exp.Limit(expression=exp.Literal.number(limit)))
     if masked is not None: return tree.sql(dialect="postgres"),sorted(tables),output_masks
     return tree.sql(dialect="postgres"),sorted(tables)
+def unique_names(names):
+    """Rows are dicts, so a second column called "name" becomes "name_2" instead of replacing the first."""
+    out=[]; taken={n.lower() for n in names}
+    for name in names:
+        candidate=name; n=2
+        while candidate.lower() in {o.lower() for o in out} or (candidate!=name and candidate.lower() in taken): candidate=f"{name}_{n}"; n+=1
+        out.append(candidate)
+    return out
 def execute(c,sql):
     start=time.perf_counter()
     with psycopg.connect(**pg_kwargs(c)) as conn:
         conn.read_only=True
         with conn.cursor() as cur:
             cur.execute(f"SET LOCAL statement_timeout = {int(settings.sql_timeout_ms)}")
-            cur.execute(sql); names=[d.name for d in cur.description]
+            cur.execute(sql); names=unique_names([d.name for d in cur.description])
             def safe(value):
                 if isinstance(value,Decimal): return float(value)
                 if isinstance(value,(date,datetime)): return value.isoformat()
@@ -188,32 +276,42 @@ def classify(message,has_db,has_docs):
     if doc or (has_docs and not has_db): return "document"
     if db or has_db: return "database"
     return "general"
-def llm(messages,temperature=0):
+def llm(messages,temperature=0,model=None):
     if not(settings.llm_base_url and settings.llm_model): return None
     url=settings.llm_base_url.rstrip("/")+"/chat/completions"
     headers={"Authorization":f"Bearer {settings.llm_api_key}"} if settings.llm_api_key else {}
-    response=httpx.post(url,headers=headers,json={"model":settings.llm_model,"messages":messages,"temperature":temperature},timeout=settings.llm_timeout)
+    response=httpx.post(url,headers=headers,json={"model":model or settings.llm_model,"messages":messages,"temperature":temperature},timeout=settings.llm_timeout)
     response.raise_for_status(); return response.json()["choices"][0]["message"]["content"]
 log=logging.getLogger(__name__)
+# Which model produced the latest safe_llm answer in this request; None when the rules have to answer.
+answered_by=ContextVar("answered_by",default=None)
+_answers=OrderedDict(); _answers_lock=threading.Lock(); ANSWER_CACHE_SIZE=256
 def safe_llm(messages,temperature=0):
-    """Call the model, but treat any provider failure (timeout, 4xx/5xx, rate limit, no credit) as "no model"."""
-    try: return llm(messages,temperature)
-    except Exception as e: log.warning("LLM call failed, using rule-based path: %s",e.__class__.__name__); return None
-def llm_stream(messages,temperature=0):
+    """Call the model, but treat any provider failure (timeout, 4xx/5xx, rate limit, no credit) as "no model".
+
+    An identical prompt at temperature 0 is answered from memory, so repeated questions cost no quota. The
+    prompt holds the caller's permitted schema and evidence, so an answer can't cross permissions or go stale.
+    When a model is rate limited or down, LLM_FALLBACK_MODELS are tried in order: providers such as Groq count
+    limits per model."""
+    answered_by.set(None)
     if not(settings.llm_base_url and settings.llm_model): return None
-    url=settings.llm_base_url.rstrip("/")+"/chat/completions"; headers={"Authorization":f"Bearer {settings.llm_api_key}"} if settings.llm_api_key else {}
-    def generate():
-        with httpx.stream("POST",url,headers=headers,json={"model":settings.llm_model,"messages":messages,"temperature":temperature,"stream":True},timeout=settings.llm_timeout) as response:
-            response.raise_for_status()
-            for line in response.iter_lines():
-                if not line.startswith("data: "): continue
-                payload=line[6:]
-                if payload=="[DONE]": break
-                try:
-                    delta=json.loads(payload)["choices"][0]["delta"].get("content")
-                    if delta: yield delta
-                except (KeyError,IndexError,json.JSONDecodeError): continue
-    return generate()
+    key=json.dumps([settings.llm_model,messages]) if temperature==0 else None
+    with _answers_lock:
+        if key in _answers: _answers.move_to_end(key); model,answer=_answers[key]; answered_by.set(model); return answer
+    for model in [settings.llm_model,*settings.llm_fallback_models]:
+        try: answer=llm(messages,temperature) if model==settings.llm_model else llm(messages,temperature,model)
+        except Exception as e:
+            log.warning("LLM call to %s failed: %s",model,e.__class__.__name__)
+            if isinstance(e,httpx.HTTPStatusError) and (e.response.status_code==429 or e.response.status_code>=500): continue
+            return None
+        if not answer: return None
+        answered_by.set(model)
+        if key and model==settings.llm_model:
+            with _answers_lock:
+                _answers[key]=(model,answer)
+                if len(_answers)>ANSWER_CACHE_SIZE: _answers.popitem(last=False)
+        return answer
+    return None
 def json_object(value):
     cleaned=value.strip().removeprefix("```json").removesuffix("```").strip(); start=cleaned.find("{"); end=cleaned.rfind("}")
     if start<0 or end<start: raise ValueError("Model did not return a JSON object")

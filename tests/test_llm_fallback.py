@@ -12,6 +12,8 @@ def model_configured(monkeypatch):
     monkeypatch.setattr(core.settings, "llm_base_url", "https://llm.invalid/v1")
     monkeypatch.setattr(core.settings, "llm_model", "test/model")
     monkeypatch.setattr(core.settings, "llm_api_key", "k")
+    monkeypatch.setattr(core.settings, "llm_fallback_models", [])
+    core._answers.clear()
 
 
 def reply(content):
@@ -50,3 +52,62 @@ def test_unusable_model_output_falls_back_to_rules(model_configured, monkeypatch
 
 def test_no_model_configured_uses_rules():
     assert core.generate_sql("how many invoices", SCHEMA)[1] == "rules"
+
+
+@pytest.fixture
+def provider(model_configured, monkeypatch):
+    """Answers for every model except those in .limited. Records the models called."""
+    monkeypatch.setattr(core.settings, "llm_fallback_models", ["test/backup"])
+    core._answers.clear()
+
+    class Provider:
+        limited, status = set(), 429
+
+    state = Provider()
+    state.called = []
+
+    def post(url, json, **kwargs):
+        state.called.append(json["model"])
+        request = httpx.Request("POST", url)
+        if json["model"] in state.limited:
+            return httpx.Response(state.status, request=request)
+        return httpx.Response(200, request=request, json={"choices": [{"message": {"content": '{"sql": "SELECT 1 AS x"}'}}]})
+
+    monkeypatch.setattr(core.httpx, "post", post)
+    yield state
+    core._answers.clear()
+
+
+def test_backup_model_answers_when_the_first_is_rate_limited(provider):
+    provider.limited = {"test/model"}
+    assert core.generate_sql("how many invoices", SCHEMA) == ("SELECT 1 AS x", "model")
+    assert core.answered_by.get() == "test/backup"
+    assert provider.called == ["test/model", "test/backup"]
+
+
+def test_rules_answer_when_every_model_is_rate_limited(provider):
+    provider.limited = {"test/model", "test/backup"}
+    assert core.generate_sql("how many invoices", SCHEMA)[1] == "rules"
+    assert core.answered_by.get() is None
+
+
+def test_a_bad_key_is_not_retried_on_the_backup(provider):
+    provider.limited, provider.status = {"test/model"}, 401
+    assert core.generate_sql("how many invoices", SCHEMA)[1] == "rules"
+    assert provider.called == ["test/model"]
+
+
+def test_repeated_question_is_answered_from_memory(provider):
+    for _ in range(3):
+        assert core.generate_sql("how many invoices", SCHEMA)[1] == "model"
+    assert provider.called == ["test/model"]
+    core.generate_sql("how many invoices", {"invoices": ["id"]})
+    assert len(provider.called) == 2, "a different permitted schema must not share an answer"
+
+
+def test_backup_answers_are_not_remembered(provider):
+    provider.limited = {"test/model"}
+    core.generate_sql("how many invoices", SCHEMA)
+    provider.limited = set()
+    core.generate_sql("how many invoices", SCHEMA)
+    assert provider.called[-1] == "test/model"
