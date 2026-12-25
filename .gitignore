@@ -13,3 +13,4 @@ tests/final_self_test/
 storage/uploads/*
 !storage/uploads/.gitkeep
 .venv/
+evals/results/*.partial.json

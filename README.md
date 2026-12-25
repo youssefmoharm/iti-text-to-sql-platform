@@ -91,11 +91,15 @@ Connections used for chat should log in as a database role that only has `SELECT
 ## Tests
 
 ```bash
-pytest                                        # 42 tests, SQLite, no network
+pytest                                        # 81 tests, SQLite, no network
 python scripts/smoke_demo.py http://localhost:8000
 ```
 
 The tests cover auth and refresh, tenant isolation, credential encryption, document parsing and retrieval, the SQL validator (unsafe statements, unauthorized columns, row filters through aliases/joins/subqueries/UNION, CTE shadowing), the rule-based generator, and the demo restrictions. CI runs them on every push, then migrates a real PostgreSQL + pgvector database laid out like the hosted demo and runs the smoke script against it.
+
+## Accuracy
+
+[`evals/`](evals/README.md) asks 100 fixed questions over two databases and compares the returned data with known correct answers. The rule-based fallback answers [16 of 100](evals/results/rule-based.md): it is a stopgap for simple totals and groupings. The model hasn't been measured yet.
 
 ## Hosted demo
 
@@ -119,6 +123,7 @@ public/                frontend
 demo/                  sample business database and documents
 deploy/                Supabase setup
 tests/
+evals/                 accuracy evaluation
 ```
 
 ## Known gaps
