@@ -178,6 +178,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--rules", action="store_true", help="measure the rule-based generator instead of the model")
     parser.add_argument("--interval", type=float, default=10, help="seconds between model calls (default 10, for free-tier limits)")
+    parser.add_argument("--limit", type=int, help="stop after this many questions; run again to continue (for daily request limits)")
     parser.add_argument("--out", type=Path, default=HERE / "results")
     args = parser.parse_args()
     admin = {"host": os.getenv("EVAL_PGHOST", "localhost"), "port": int(os.getenv("EVAL_PGPORT", "5432")),
@@ -210,9 +211,9 @@ def main():
             run = saved
             print(f"Resuming after {len(run['results'])} questions")
     done = {result["id"] for result in run["results"]}
-    for question in load_questions():
-        if question["id"] in done:
-            continue
+    waiting = [question for question in load_questions() if question["id"] not in done]
+    batch = waiting if args.limit is None else waiting[:args.limit]
+    for question in batch:
         db = question["db"]
         try:
             rows, details = ask(question, connections[db], schemas[db], filters[db], model)
@@ -223,6 +224,8 @@ def main():
         partial.write_text(json.dumps(run, indent=1), encoding="utf-8")
         print(f"{result['id']} {result['outcome']}", flush=True)
 
+    if len(batch) < len(waiting):
+        sys.exit(f"{len(run['results'])} questions done, {len(waiting) - len(batch)} to go. Run the same command again to continue.")
     run["finished_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     (args.out / f"{stem}.json").write_text(json.dumps(run, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     text = report(run)

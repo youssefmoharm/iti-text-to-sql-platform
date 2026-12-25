@@ -33,4 +33,6 @@ export LLM_BASE_URL=https://api.groq.com/openai/v1 LLM_MODEL=openai/gpt-oss-120b
 python -m evals.run             # about 17 minutes at the default pace of one call every 10 seconds
 ```
 
+If the key has a daily request limit, add `--limit 40` and run the same command again the next day; it continues where it stopped.
+
 Reports are written to `evals/results/`.
