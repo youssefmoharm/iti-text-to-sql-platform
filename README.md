@@ -14,8 +14,8 @@ Demo: https://iti-text-to-sql-platform.vercel.app (opens as a read-only viewer o
 
 1. A keyword router decides whether the question needs the database, the documents, or both.
 2. The user's permissions are applied to the cached schema. Only tables and columns they can read are passed to the SQL generator.
-3. SQL comes from an OpenAI-compatible model if one is configured. Without one, or when the model call fails (timeout, rate limit, no credit, output that isn't JSON), a rule-based generator in `app/services/core.py` handles aggregates, `by <column>` grouping (it follows `*_id` foreign keys for joins), top N and status filters. The response's `model` and `engine` fields say which one ran. SQL from either path goes through the same validator.
-4. The SQL is parsed with SQLGlot. Anything that isn't a single SELECT is rejected, as are comments, system schemas, `*` projections, unknown columns and functions like `pg_read_file`. Mandatory row filters (for example `tenant_code = 'demo'`) are added to every SELECT scope that reads a filtered table, using that table's alias, so joins, subqueries and UNION branches are covered. A `LIMIT` is enforced.
+3. SQL comes from an OpenAI-compatible model if one is configured. If the model is rate limited or down, the models in `LLM_FALLBACK_MODELS` are tried next. Without a model, or when every call fails (timeout, no credit, output that isn't JSON), a rule-based generator in `app/services/core.py` handles aggregates, `by <column>` grouping (it follows `*_id` foreign keys for joins), top N and status filters. The response's `model` and `engine` fields say which one ran. SQL from either path goes through the same validator.
+4. The SQL is parsed with SQLGlot. Anything that isn't a single SELECT is rejected, as are comments, system schemas, `*` projections, unknown columns and functions like `pg_read_file`. Mandatory row filters (for example `tenant_code = 'demo'`) are added to every SELECT scope that reads a filtered table, using that table's alias, so joins, subqueries, CTEs and UNION branches are covered; next to an outer join the table is filtered before it is joined, so rows without a match are kept. A `LIMIT` is enforced.
 5. The query runs in a read-only transaction with a statement timeout, using credentials that are Fernet-encrypted at rest. Masked columns are redacted in the result.
 6. For documents, chunks are ranked by pgvector cosine distance and the best passage is quoted.
 7. The answer is stored with its query execution and citations, so `GET /api/messages/{id}/sql` and `/citations` show exactly what it was built from.
@@ -56,6 +56,7 @@ Any OpenAI-compatible endpoint:
 LLM_BASE_URL=https://provider.example/v1
 LLM_API_KEY=...
 LLM_MODEL=...
+LLM_FALLBACK_MODELS=...        # optional, comma-separated, same endpoint and key
 EMBEDDING_BASE_URL=https://provider.example/v1
 EMBEDDING_MODEL=...
 EMBEDDING_DIMENSION=1024
@@ -91,7 +92,7 @@ Connections used for chat should log in as a database role that only has `SELECT
 ## Tests
 
 ```bash
-pytest                                        # 81 tests, SQLite, no network
+pytest                                        # 128 tests, SQLite, no network
 python scripts/smoke_demo.py http://localhost:8000
 ```
 
@@ -107,7 +108,7 @@ The tests cover auth and refresh, tenant isolation, credential encryption, docum
 - One free Supabase database in Frankfurt with two schemas: `platform` (owned by `platform_app`) and `business` (sample data, readable only by `chat_readonly`, whose sessions default to read-only). See [`deploy/supabase-setup.sql`](deploy/supabase-setup.sql).
 - `DEMO_MODE=true` enables `POST /api/demo/session`. The first call creates the tenant, registers the business database, syncs the schema, grants a viewer user permissions with a `tenant_code` filter and e-mail masking, and indexes `demo/documents/`. Visitors get tokens for that viewer. It is not an admin, so it can't add connections or change permissions, and uploads are disabled for it. Chat is rate limited per IP.
 - `DATABASE_POOL=null` and disabled prepared statements so it works behind the Supabase pooler from serverless functions.
-- SQL and answers come from `openai/gpt-oss-120b` on Groq's free tier (`LLM_BASE_URL=https://api.groq.com/openai/v1`). When Groq errors or the free limit is reached, the rule-based generator answers instead, and each answer shows which one ran.
+- SQL and answers come from `openai/gpt-oss-120b` on Groq's free tier (`LLM_BASE_URL=https://api.groq.com/openai/v1`). Groq counts its free limits per model, so `LLM_FALLBACK_MODELS=openai/gpt-oss-20b` gives the demo a second daily allowance. When that is used up too, the rule-based generator answers. Each answer shows which one ran. A question takes one or two model calls, and a repeated question is answered from memory while the server instance stays warm.
 - Secrets (`DATABASE_URL`, `JWT_SECRET`, `ENCRYPTION_KEY`, `DEMO_SOURCE_PASSWORD`, `LLM_API_KEY`) live in Vercel's encrypted env settings.
 
 ## Layout

@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     llm_api_key: str | None = None
     llm_model: str | None = None
     llm_timeout: float = 25
+    # Tried in order when llm_model is rate limited or down, on the same endpoint and key.
+    llm_fallback_models: Annotated[list[str], NoDecode] = Field(default_factory=list)
     embedding_model: str | None = None
     embedding_base_url: str | None = None
     embedding_api_key: str | None = None
@@ -53,7 +55,7 @@ class Settings(BaseSettings):
     demo_chat_limit_per_minute: int = 20
     database_pool: str = "queue"
     cors_origins: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["http://localhost:3000"])
-    @field_validator("cors_origins","demo_source_schemas", mode="before")
+    @field_validator("cors_origins","demo_source_schemas","llm_fallback_models", mode="before")
     @classmethod
     def parse_origins(cls, value):
         if isinstance(value, str):
