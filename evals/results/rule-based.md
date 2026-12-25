@@ -2,7 +2,7 @@
 
 **16 of 100 questions answered correctly (16%).** 95% confidence interval: 10% to 24%.
 
-Run on 2026-12-25, evaluation version `2a6c8651de8cbb86`. Method and limits: [evals/README.md](../README.md).
+Run on 2026-12-25, evaluation version `fb321d15ce8c6949`. Method and limits: [evals/README.md](../README.md).
 
 | Kind of question | Correct | Questions |
 | --- | ---: | ---: |
