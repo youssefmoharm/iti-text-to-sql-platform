@@ -100,7 +100,17 @@ The tests cover auth and refresh, tenant isolation, credential encryption, docum
 
 ## Accuracy
 
-[`evals/`](evals/README.md) asks 100 fixed questions over two databases and compares the returned data with known correct answers. The rule-based fallback answers [16 of 100](evals/results/rule-based.md): it is a stopgap for simple totals and groupings. The model hasn't been measured yet.
+[`evals/`](evals/README.md) asks 100 fixed questions over two sample databases and compares the returned data with known correct answers. Measured on 25 December 2026:
+
+| SQL written by | First run | After fixing the bugs it found |
+| --- | ---: | ---: |
+| `openai/gpt-oss-120b` (main model) | [82](evals/results/openai-gpt-oss-120b.md) | [**87**](evals/results/openai-gpt-oss-120b-replay.md) |
+| `openai/gpt-oss-20b` (backup model) | [79](evals/results/openai-gpt-oss-20b.md) | [84](evals/results/openai-gpt-oss-20b-replay.md) |
+| Rule-based generator (last resort) | | [16](evals/results/rule-based.md) |
+
+The first run used commit `1e8d397`. The second column replays the same model-written SQL through the current code, so it shows the effect of the platform changes, not a second attempt by the model. The 95% interval for 87 is 79 to 92. The questions are this project's own, not a public benchmark, and don't cover documents, follow-up questions or relative dates.
+
+Most remaining mistakes come from the model not seeing the stored values: it guesses that "overdue" means "not paid", or writes `enterprise` for `Enterprise`. Four queries are refused because they group by the masked e-mail column.
 
 ## Hosted demo
 
