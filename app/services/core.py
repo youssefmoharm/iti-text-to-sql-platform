@@ -52,7 +52,10 @@ def redact_sensitive_literals(sql:str,sensitive_columns:set[str]):
         if isinstance(left,exp.Column) and left.name in sensitive_columns and isinstance(right,exp.Literal): comparison.set("expression",exp.Literal.string("***"))
         if isinstance(right,exp.Column) and right.name in sensitive_columns and isinstance(left,exp.Literal): comparison.set("this",exp.Literal.string("***"))
     return tree.sql(dialect="postgres")
-def validate_sql(sql:str, allowed:dict, row_filters:dict|None=None, max_rows:int|None=None, column_rules:dict|None=None):
+def validate_sql(sql:str, allowed:dict, row_filters:dict|None=None, max_rows:int|None=None, column_rules:dict|None=None, masked:dict|None=None):
+    """Validate and rewrite one SELECT. When masked ({table: {column: kind}}) is given, also return
+    {output column name: kind}: a masked column may only be selected directly in the outermost
+    SELECT, so the mask can follow it through an alias; any other use of it is rejected."""
     if "--" in sql or "/*" in sql or "*/" in sql: raise UnsafeSQL("SQL comments are forbidden")
     try: statements=sqlglot.parse(sql,read="postgres")
     except Exception as e: raise UnsafeSQL(f"Invalid SQL: {e}")
@@ -70,7 +73,7 @@ def validate_sql(sql:str, allowed:dict, row_filters:dict|None=None, max_rows:int
     stars=list(tree.find_all(exp.Star))
     if any(not isinstance(star.parent,exp.Count) for star in stars): raise UnsafeSQL("Wildcard columns are forbidden; select permitted columns explicitly")
     table_nodes=list(tree.find_all(exp.Table)); aliases={t.alias_or_name:t.name for t in table_nodes}
-    rules=column_rules or {}
+    rules=column_rules or {}; output_masks={}
     output_aliases={a.alias for a in tree.find_all(exp.Alias) if a.alias}
     for col in tree.find_all(exp.Column):
         scope=col.find_ancestor(exp.Select)
@@ -81,9 +84,19 @@ def validate_sql(sql:str, allowed:dict, row_filters:dict|None=None, max_rows:int
         if not sources: raise UnsafeSQL(f"Unauthorized column: {col.sql()}")
         if len(sources)>1 and not col.table: raise UnsafeSQL(f"Ambiguous unqualified column: {col.name}")
         for source in sources:
+            kind=(masked or {}).get(source,{}).get(col.name)
+            if kind:
+                holder=col.parent if isinstance(col.parent,exp.Alias) else col
+                if not (isinstance(tree,exp.Select) and holder.parent is tree and holder in tree.expressions):
+                    raise UnsafeSQL(f"Masked column can only be selected directly: {source}.{col.name}")
+                output_masks[holder.alias_or_name]=kind
             policy=rules.get(source,{}).get(col.name,{"can_filter":True,"can_aggregate":True})
             if col.find_ancestor(exp.Where,exp.Having,exp.Join) and not policy.get("can_filter",True): raise UnsafeSQL(f"Column cannot be used for filtering: {source}.{col.name}")
             if col.find_ancestor(exp.AggFunc) and not policy.get("can_aggregate",True): raise UnsafeSQL(f"Column cannot be aggregated: {source}.{col.name}")
+    masked_names={name.lower() for name in output_masks}
+    for col in tree.find_all(exp.Column):
+        if not col.table and col.name.lower() in masked_names and col.find_ancestor(exp.Order,exp.Group,exp.Having,exp.Where):
+            raise UnsafeSQL(f"Masked column can only be selected directly: {col.name}")
     dangerous={"pg_read_file","pg_read_binary_file","pg_ls_dir","pg_stat_file","lo_import","lo_export","lo_get","dblink","pg_sleep","current_setting","set_config",
                "query_to_xml","query_to_xml_and_xmlschema","cursor_to_xml","table_to_xml","database_to_xml","schema_to_xml","pg_terminate_backend","pg_cancel_backend"}
     used={f.name.lower() for f in tree.find_all(exp.Func) if getattr(f,"name",None)}
@@ -112,6 +125,7 @@ def validate_sql(sql:str, allowed:dict, row_filters:dict|None=None, max_rows:int
         try:
             if int(tree.args["limit"].expression.name)>limit: tree.set("limit",exp.Limit(expression=exp.Literal.number(limit)))
         except Exception: tree.set("limit",exp.Limit(expression=exp.Literal.number(limit)))
+    if masked is not None: return tree.sql(dialect="postgres"),sorted(tables),output_masks
     return tree.sql(dialect="postgres"),sorted(tables)
 def execute(c,sql):
     start=time.perf_counter()
