@@ -35,4 +35,10 @@ python -m evals.run             # about 17 minutes at the default pace of one ca
 
 If the key has a daily request limit, add `--limit 40` and run the same command again the next day; it continues where it stopped.
 
-Reports are written to `evals/results/`.
+To see what a change to the validator or to query execution does, replay the SQL of an earlier run. It makes no model calls:
+
+```bash
+python -m evals.run --replay evals/results/openai-gpt-oss-120b.json
+```
+
+A change to the prompt or the schema given to the model needs a new run instead. Reports are written to `evals/results/`.

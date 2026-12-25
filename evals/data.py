@@ -19,6 +19,8 @@ from psycopg import sql
 ROOT = Path(__file__).resolve().parents[1]
 DATABASES = {"sales": "text2sql_eval_sales", "company": "text2sql_eval_company"}
 ROW_FILTERS = {"sales": {"tenant_code": "demo"}, "company": {}}
+# The hosted demo also masks customer e-mails, which limits how a query may use that column.
+MASKS = {"sales": {"customers": {"email": "partial"}}, "company": {}}
 READER, READER_PASSWORD = "text2sql_eval_reader", "text2sql_eval_reader"
 SEED = 20261225
 

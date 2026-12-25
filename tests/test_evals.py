@@ -93,5 +93,8 @@ def test_provider_failure_stops_the_run_instead_of_being_scored(monkeypatch, err
 
     model = run.PatientModel(call, 0)
     monkeypatch.setattr(run.core, "llm", model)
+    monkeypatch.setattr(run.core.settings, "llm_base_url", "https://llm.invalid/v1")
+    monkeypatch.setattr(run.core.settings, "llm_model", "test/model")
+    monkeypatch.setattr(run.core.settings, "llm_fallback_models", [])
     with pytest.raises(run.ProviderUnavailable):
         run.ask({"question": "How many invoices are there?"}, None, {"invoices": ["id"]}, {}, model)

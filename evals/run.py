@@ -117,17 +117,22 @@ def expected_results(admin, question):
         return [conn.execute(query).fetchall() for query in question["gold"]]
 
 
-def ask(question, conn, schema, filters, model=None):
-    """Run one question through the platform. Returns (rows or None, details)."""
+def ask(question, conn, schema, filters, model=None, recorded=None):
+    """Run one question through the platform. Returns (rows or None, details).
+
+    ``recorded`` is an earlier result whose SQL is used again instead of generating new SQL."""
     details = {"engine": None, "sql": None, "outcome": None, "error": None}
     if core.classify(question["question"], True, False) not in {"database", "hybrid"}:
         return None, {**details, "outcome": "misrouted"}
-    raw, details["engine"] = core.generate_sql(question["question"], schema)
+    if recorded:
+        raw, details["engine"] = recorded["sql"], recorded["engine"]
+    else:
+        raw, details["engine"] = core.generate_sql(question["question"], schema)
     if model:
         model.check()
     details["sql"] = raw
     try:
-        safe, _ = core.validate_sql(raw, schema, filters)
+        safe, *_ = core.validate_sql(raw, schema, filters, masked=data.MASKS[question["db"]])
     except Exception as error:  # chat_run treats any validator failure as a rejection
         return None, {**details, "outcome": "rejected", "error": str(error)[:300]}
     try:
@@ -153,6 +158,9 @@ def report(run):
              f"95% confidence interval: {100 * low:.0f}% to {100 * high:.0f}%.", "",
              f"Run on {run['finished_at'][:10]}, evaluation version `{run['fingerprint']}`. Method and limits: "
              "[evals/README.md](../README.md).", ""]
+    if run.get("replayed_from"):
+        lines += [f"No new model calls: this replays the SQL recorded on {run['replayed_from']['finished_at'][:10]} (version "
+                  f"`{run['replayed_from']['fingerprint']}`), so any difference from that report comes from the platform, not the model.", ""]
     fallbacks = sum(r["engine"] == "rules" for r in results)
     if run["generator"] != "rule-based" and fallbacks:
         lines += [f"In {fallbacks} of these the model's reply held no usable SQL, so the platform's rule-based generator answered.", ""]
@@ -177,6 +185,8 @@ def report(run):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--rules", action="store_true", help="measure the rule-based generator instead of the model")
+    parser.add_argument("--replay", type=Path, metavar="RESULTS.json",
+                        help="reuse the SQL of an earlier run, to measure a change in validation or execution without model calls")
     parser.add_argument("--interval", type=float, default=10, help="seconds between model calls (default 10, for free-tier limits)")
     parser.add_argument("--limit", type=int, help="stop after this many questions; run again to continue (for daily request limits)")
     parser.add_argument("--out", type=Path, default=HERE / "results")
@@ -186,12 +196,16 @@ def main():
     if admin["host"] not in LOCAL_HOSTS:
         sys.exit("This drops and recreates databases, so it only runs against a PostgreSQL server on this machine.")
 
-    model = None
-    if args.rules:
+    model, earlier = None, None
+    if args.replay:
+        earlier = json.loads(args.replay.read_text(encoding="utf-8"))
+        generator = earlier["generator"]
+    elif args.rules:
         core.settings.llm_base_url = core.settings.llm_model = None
         generator = "rule-based"
     elif core.settings.llm_base_url and core.settings.llm_model:
         generator = core.settings.llm_model
+        core.settings.llm_fallback_models = []  # measure one model at a time
         core.llm = model = PatientModel(core.llm, args.interval)
     else:
         sys.exit("Set LLM_BASE_URL, LLM_MODEL and LLM_API_KEY, or pass --rules.")
@@ -202,9 +216,13 @@ def main():
     filters = {name: {t: data.ROW_FILTERS[name] for t in schema if data.ROW_FILTERS[name]} for name, schema in schemas.items()}
 
     args.out.mkdir(parents=True, exist_ok=True)
-    stem = re.sub(r"[^a-z0-9.]+", "-", generator.lower()).strip("-")
+    stem = re.sub(r"[^a-z0-9.]+", "-", generator.lower()).strip("-") + ("-replay" if earlier else "")
     partial = args.out / f"{stem}.partial.json"
     run = {"generator": generator, "fingerprint": fingerprint(), "results": []}
+    recorded = {}
+    if earlier:
+        run["replayed_from"] = {key: earlier[key] for key in ("finished_at", "fingerprint")}
+        recorded = {result["id"]: result for result in earlier["results"]}
     if partial.exists():
         saved = json.loads(partial.read_text(encoding="utf-8"))
         if saved["fingerprint"] == run["fingerprint"]:
@@ -216,7 +234,7 @@ def main():
     for question in batch:
         db = question["db"]
         try:
-            rows, details = ask(question, connections[db], schemas[db], filters[db], model)
+            rows, details = ask(question, connections[db], schemas[db], filters[db], model, recorded.get(question["id"]))
         except ProviderUnavailable as error:
             sys.exit(f"Stopped at {question['id']}: the model is unavailable ({error}). Run the same command again to continue.")
         result = score(question, rows, details, expected_results(admin, question))
