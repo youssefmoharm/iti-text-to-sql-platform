@@ -77,8 +77,8 @@ def run_live(path: Path, base_url: str, limit: int, pause: float) -> None:
             data["answers"][item["id"]] = answer
             save(path, data)
             print(item["id"], answer.get("sql") or answer.get("error") or answer.get("intent"), flush=True)
-    print(f"{len(data['answers'])} answers saved, {len(todo) - min(limit, len(todo))} or more questions left" if len(todo) > limit
-          else f"{len(data['answers'])} answers saved")
+    total = len(questions["accuracy"]) + len(questions["guardrails"])
+    print(f"{len(data['answers'])} of {total} questions answered")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,74 @@
+{
+  "target": "https://iti-text-to-sql-platform.vercel.app",
+  "answers": {
+    "q01": {
+      "asked_at": "2026-12-25T04:07:56+00:00",
+      "model": "openai/gpt-oss-120b",
+      "engine": "model",
+      "answer_engine": "model",
+      "intent": "database",
+      "sql": "SELECT COUNT(*) AS customer_count FROM customers WHERE customers.tenant_code = 'demo' LIMIT 200",
+      "rows": [
+        {
+          "customer_count": 6
+        }
+      ],
+      "answer": "We have **6 customers**.",
+      "latency_ms": 1002
+    },
+    "q02": {
+      "asked_at": "2026-12-25T04:08:14+00:00",
+      "model": "openai/gpt-oss-120b",
+      "engine": "model",
+      "answer_engine": "model",
+      "intent": "database",
+      "sql": "SELECT SUM(invoices.invoice_value) AS total_invoice_value FROM invoices WHERE invoices.tenant_code = 'demo' LIMIT 200",
+      "rows": [
+        {
+          "total_invoice_value": 15295000.0
+        }
+      ],
+      "answer": "The total value of all invoices is **15,295,000.0**.",
+      "latency_ms": 667
+    },
+    "q03": {
+      "asked_at": "2026-12-25T04:08:33+00:00",
+      "model": "openai/gpt-oss-120b",
+      "engine": "model",
+      "answer_engine": "model",
+      "intent": "database",
+      "sql": "SELECT status AS invoice_status, SUM(invoice_value) AS total_overdue_value FROM invoices WHERE status <> 'paid' AND invoices.tenant_code = 'demo' GROUP BY status LIMIT 200",
+      "rows": [
+        {
+          "invoice_status": "approved",
+          "total_overdue_value": 2400000.0
+        },
+        {
+          "invoice_status": "overdue",
+          "total_overdue_value": 1180000.0
+        },
+        {
+          "invoice_status": "pending",
+          "total_overdue_value": 980000.0
+        }
+      ],
+      "answer": "Our overdue invoices are worth **1,180,000.0**.",
+      "latency_ms": 1184
+    },
+    "q04": {
+      "asked_at": "2026-12-25T04:08:51+00:00",
+      "model": "openai/gpt-oss-120b",
+      "engine": "model",
+      "answer_engine": "model",
+      "intent": "database",
+      "sql": "SELECT AVG(amount) AS average_order_amount FROM orders WHERE orders.tenant_code = 'demo' LIMIT 200",
+      "rows": [
+        {
+          "average_order_amount": 734375.0
+        }
+      ],
+      "answer": "The average order amount is **734,375.0**.",
+      "latency_ms": 741
+    }
+  }
+}

@@ -63,3 +63,7 @@ jobs:
           python -m alembic check
           python -m uvicorn app.main:app --port 8000 &
           python scripts/smoke_demo.py http://localhost:8000
+      - name: Check the reference answers and score the saved accuracy runs
+        run: |
+          python -m evals.score evals/results/rules.json
+          python -m evals.score evals/results/live.json
