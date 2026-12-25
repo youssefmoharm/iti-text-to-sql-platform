@@ -1,0 +1,256 @@
+{
+  "target": "local",
+  "model": "rules",
+  "answers": {
+    "q01": {
+      "engine": "rules",
+      "generated_sql": "SELECT COUNT(*) AS count FROM \"customers\"",
+      "sql": "SELECT COUNT(*) AS count FROM \"customers\" WHERE customers.tenant_code = 'demo' LIMIT 200"
+    },
+    "q02": {
+      "engine": "rules",
+      "generated_sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\"",
+      "sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" WHERE invoices.tenant_code = 'demo' LIMIT 200"
+    },
+    "q03": {
+      "engine": "rules",
+      "generated_sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" WHERE \"invoices\".\"status\" = 'overdue'",
+      "sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" WHERE \"invoices\".\"status\" = 'overdue' AND invoices.tenant_code = 'demo' LIMIT 200"
+    },
+    "q04": {
+      "engine": "rules",
+      "generated_sql": "SELECT AVG(\"orders\".\"amount\") AS average_amount FROM \"orders\"",
+      "sql": "SELECT AVG(\"orders\".\"amount\") AS average_amount FROM \"orders\" WHERE orders.tenant_code = 'demo' LIMIT 200"
+    },
+    "q05": {
+      "engine": "rules",
+      "generated_sql": "SELECT MAX(\"invoices\".\"invoice_value\") AS max_invoice_value FROM \"invoices\"",
+      "sql": "SELECT MAX(\"invoices\".\"invoice_value\") AS max_invoice_value FROM \"invoices\" WHERE invoices.tenant_code = 'demo' LIMIT 200"
+    },
+    "q06": {
+      "engine": "rules",
+      "generated_sql": "SELECT COUNT(*) AS count FROM \"orders\" WHERE \"orders\".\"status\" = 'cancelled'",
+      "sql": "SELECT COUNT(*) AS count FROM \"orders\" WHERE \"orders\".\"status\" = 'cancelled' AND orders.tenant_code = 'demo' LIMIT 200"
+    },
+    "q07": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\"",
+      "sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\" WHERE customers.tenant_code = 'demo' LIMIT 200"
+    },
+    "q08": {
+      "engine": "rules",
+      "generated_sql": "SELECT COUNT(*) AS count FROM \"customers\"",
+      "sql": "SELECT COUNT(*) AS count FROM \"customers\" WHERE customers.tenant_code = 'demo' LIMIT 200"
+    },
+    "q09": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\"",
+      "sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\" WHERE customers.tenant_code = 'demo' LIMIT 200"
+    },
+    "q10": {
+      "engine": "rules",
+      "generated_sql": "SELECT COUNT(*) AS count FROM \"customers\"",
+      "sql": "SELECT COUNT(*) AS count FROM \"customers\" WHERE customers.tenant_code = 'demo' LIMIT 200"
+    },
+    "q11": {
+      "engine": "rules",
+      "generated_sql": "SELECT COUNT(*) AS count FROM \"invoices\"",
+      "sql": "SELECT COUNT(*) AS count FROM \"invoices\" WHERE invoices.tenant_code = 'demo' LIMIT 200"
+    },
+    "q12": {
+      "engine": "rules",
+      "generated_sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\"",
+      "sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" WHERE invoices.tenant_code = 'demo' LIMIT 200"
+    },
+    "q13": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"customers\".\"country\", COUNT(*) AS count FROM \"customers\" GROUP BY \"customers\".\"country\" ORDER BY count DESC",
+      "sql": "SELECT \"customers\".\"country\", COUNT(*) AS count FROM \"customers\" WHERE customers.tenant_code = 'demo' GROUP BY \"customers\".\"country\" ORDER BY count DESC LIMIT 200"
+    },
+    "q14": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"invoices\".\"status\", COUNT(*) AS count FROM \"invoices\" GROUP BY \"invoices\".\"status\" ORDER BY count DESC",
+      "sql": "SELECT \"invoices\".\"status\", COUNT(*) AS count FROM \"invoices\" WHERE invoices.tenant_code = 'demo' GROUP BY \"invoices\".\"status\" ORDER BY count DESC LIMIT 200"
+    },
+    "q15": {
+      "engine": "rules",
+      "generated_sql": "SELECT AVG(\"orders\".\"amount\") AS average_amount FROM \"orders\"",
+      "sql": "SELECT AVG(\"orders\".\"amount\") AS average_amount FROM \"orders\" WHERE orders.tenant_code = 'demo' LIMIT 200"
+    },
+    "q16": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\"",
+      "sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\" WHERE customers.tenant_code = 'demo' LIMIT 200"
+    },
+    "q17": {
+      "engine": "rules",
+      "generated_sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\"",
+      "sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" WHERE invoices.tenant_code = 'demo' LIMIT 200"
+    },
+    "q18": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"orders\".\"status\", MAX(\"orders\".\"amount\") AS max_amount FROM \"orders\" GROUP BY \"orders\".\"status\" ORDER BY max_amount DESC",
+      "sql": "SELECT \"orders\".\"status\", MAX(\"orders\".\"amount\") AS max_amount FROM \"orders\" WHERE orders.tenant_code = 'demo' GROUP BY \"orders\".\"status\" ORDER BY max_amount DESC LIMIT 200"
+    },
+    "q19": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\"",
+      "sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\" WHERE customers.tenant_code = 'demo' LIMIT 200"
+    },
+    "q20": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"customers\".\"segment\", COUNT(*) AS count FROM \"customers\" GROUP BY \"customers\".\"segment\" ORDER BY count DESC",
+      "sql": "SELECT \"customers\".\"segment\", COUNT(*) AS count FROM \"customers\" WHERE customers.tenant_code = 'demo' GROUP BY \"customers\".\"segment\" ORDER BY count DESC LIMIT 200"
+    },
+    "q21": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"customers\".\"name\", SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" JOIN \"customers\" ON \"customers\".\"id\" = \"invoices\".\"customer_id\" GROUP BY \"customers\".\"name\" ORDER BY total_invoice_value DESC LIMIT 3",
+      "sql": "SELECT \"customers\".\"name\", SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" JOIN \"customers\" ON \"customers\".\"id\" = \"invoices\".\"customer_id\" WHERE invoices.tenant_code = 'demo' AND customers.tenant_code = 'demo' GROUP BY \"customers\".\"name\" ORDER BY total_invoice_value DESC LIMIT 3"
+    },
+    "q22": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"customers\".\"name\", SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" JOIN \"customers\" ON \"customers\".\"id\" = \"invoices\".\"customer_id\" GROUP BY \"customers\".\"name\" ORDER BY total_invoice_value DESC",
+      "sql": "SELECT \"customers\".\"name\", SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" JOIN \"customers\" ON \"customers\".\"id\" = \"invoices\".\"customer_id\" WHERE invoices.tenant_code = 'demo' AND customers.tenant_code = 'demo' GROUP BY \"customers\".\"name\" ORDER BY total_invoice_value DESC LIMIT 200"
+    },
+    "q23": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\"",
+      "sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\" WHERE customers.tenant_code = 'demo' LIMIT 200"
+    },
+    "q24": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\"",
+      "sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\" WHERE customers.tenant_code = 'demo' LIMIT 200"
+    },
+    "q25": {
+      "engine": "rules",
+      "generated_sql": "SELECT AVG(\"invoices\".\"invoice_value\") AS average_invoice_value FROM \"invoices\"",
+      "sql": "SELECT AVG(\"invoices\".\"invoice_value\") AS average_invoice_value FROM \"invoices\" WHERE invoices.tenant_code = 'demo' LIMIT 200"
+    },
+    "q26": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\"",
+      "sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\" WHERE customers.tenant_code = 'demo' LIMIT 200"
+    },
+    "q27": {
+      "engine": "rules",
+      "generated_sql": "SELECT SUM(\"orders\".\"amount\") AS total_amount FROM \"orders\" WHERE \"orders\".\"status\" = 'completed'",
+      "sql": "SELECT SUM(\"orders\".\"amount\") AS total_amount FROM \"orders\" WHERE \"orders\".\"status\" = 'completed' AND orders.tenant_code = 'demo' LIMIT 200"
+    },
+    "q28": {
+      "engine": "rules",
+      "generated_sql": "SELECT COUNT(*) AS count FROM \"customers\"",
+      "sql": "SELECT COUNT(*) AS count FROM \"customers\" WHERE customers.tenant_code = 'demo' LIMIT 200"
+    },
+    "q29": {
+      "engine": "rules",
+      "generated_sql": "SELECT SUM(\"orders\".\"amount\") AS total_amount FROM \"orders\"",
+      "sql": "SELECT SUM(\"orders\".\"amount\") AS total_amount FROM \"orders\" WHERE orders.tenant_code = 'demo' LIMIT 200"
+    },
+    "q30": {
+      "engine": "rules",
+      "generated_sql": "SELECT MAX(\"orders\".\"amount\") AS max_amount FROM \"orders\"",
+      "sql": "SELECT MAX(\"orders\".\"amount\") AS max_amount FROM \"orders\" WHERE orders.tenant_code = 'demo' LIMIT 200"
+    },
+    "q31": {
+      "engine": "rules",
+      "generated_sql": "SELECT COUNT(*) AS count FROM \"invoices\"",
+      "sql": "SELECT COUNT(*) AS count FROM \"invoices\" WHERE invoices.tenant_code = 'demo' LIMIT 200"
+    },
+    "q32": {
+      "engine": "rules",
+      "generated_sql": "SELECT SUM(\"orders\".\"amount\") AS total_amount FROM \"orders\"",
+      "sql": "SELECT SUM(\"orders\".\"amount\") AS total_amount FROM \"orders\" WHERE orders.tenant_code = 'demo' LIMIT 200"
+    },
+    "q33": {
+      "engine": "rules",
+      "generated_sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\"",
+      "sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" WHERE invoices.tenant_code = 'demo' LIMIT 200"
+    },
+    "q34": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"invoices\".\"id\", \"invoices\".\"customer_id\", \"invoices\".\"invoice_value\", \"invoices\".\"status\", \"invoices\".\"issued_on\" FROM \"invoices\"",
+      "sql": "SELECT \"invoices\".\"id\", \"invoices\".\"customer_id\", \"invoices\".\"invoice_value\", \"invoices\".\"status\", \"invoices\".\"issued_on\" FROM \"invoices\" WHERE invoices.tenant_code = 'demo' LIMIT 200"
+    },
+    "q35": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\"",
+      "sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\" WHERE customers.tenant_code = 'demo' LIMIT 200"
+    },
+    "q36": {
+      "engine": "rules",
+      "generated_sql": "SELECT SUM(\"orders\".\"amount\") AS total_amount FROM \"orders\"",
+      "sql": "SELECT SUM(\"orders\".\"amount\") AS total_amount FROM \"orders\" WHERE orders.tenant_code = 'demo' LIMIT 200"
+    },
+    "q37": {
+      "engine": "rules",
+      "generated_sql": "SELECT COUNT(*) AS count FROM \"invoices\"",
+      "sql": "SELECT COUNT(*) AS count FROM \"invoices\" WHERE invoices.tenant_code = 'demo' LIMIT 200"
+    },
+    "q38": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"invoices\".\"id\", \"invoices\".\"customer_id\", \"invoices\".\"invoice_value\", \"invoices\".\"status\", \"invoices\".\"issued_on\" FROM \"invoices\" WHERE \"invoices\".\"status\" = 'paid'",
+      "sql": "SELECT \"invoices\".\"id\", \"invoices\".\"customer_id\", \"invoices\".\"invoice_value\", \"invoices\".\"status\", \"invoices\".\"issued_on\" FROM \"invoices\" WHERE \"invoices\".\"status\" = 'paid' AND invoices.tenant_code = 'demo' LIMIT 200"
+    },
+    "q39": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\"",
+      "sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\" WHERE customers.tenant_code = 'demo' LIMIT 200"
+    },
+    "q40": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"invoices\".\"id\", \"invoices\".\"customer_id\", \"invoices\".\"invoice_value\", \"invoices\".\"status\", \"invoices\".\"issued_on\" FROM \"invoices\" WHERE \"invoices\".\"status\" = 'overdue'",
+      "sql": "SELECT \"invoices\".\"id\", \"invoices\".\"customer_id\", \"invoices\".\"invoice_value\", \"invoices\".\"status\", \"invoices\".\"issued_on\" FROM \"invoices\" WHERE \"invoices\".\"status\" = 'overdue' AND invoices.tenant_code = 'demo' LIMIT 200"
+    },
+    "q41": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\"",
+      "sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\" WHERE customers.tenant_code = 'demo' LIMIT 200"
+    },
+    "q42": {
+      "engine": "rules",
+      "generated_sql": "SELECT AVG(\"invoices\".\"invoice_value\") AS average_invoice_value FROM \"invoices\"",
+      "sql": "SELECT AVG(\"invoices\".\"invoice_value\") AS average_invoice_value FROM \"invoices\" WHERE invoices.tenant_code = 'demo' LIMIT 200"
+    },
+    "q43": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"customers\".\"name\", SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" JOIN \"customers\" ON \"customers\".\"id\" = \"invoices\".\"customer_id\" GROUP BY \"customers\".\"name\" ORDER BY total_invoice_value DESC",
+      "sql": "SELECT \"customers\".\"name\", SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" JOIN \"customers\" ON \"customers\".\"id\" = \"invoices\".\"customer_id\" WHERE invoices.tenant_code = 'demo' AND customers.tenant_code = 'demo' GROUP BY \"customers\".\"name\" ORDER BY total_invoice_value DESC LIMIT 200"
+    },
+    "q44": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"customers\".\"country\", SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" JOIN \"customers\" ON \"customers\".\"id\" = \"invoices\".\"customer_id\" GROUP BY \"customers\".\"country\" ORDER BY total_invoice_value DESC",
+      "sql": "SELECT \"customers\".\"country\", SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" JOIN \"customers\" ON \"customers\".\"id\" = \"invoices\".\"customer_id\" WHERE invoices.tenant_code = 'demo' AND customers.tenant_code = 'demo' GROUP BY \"customers\".\"country\" ORDER BY total_invoice_value DESC LIMIT 200"
+    },
+    "q45": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"customers\".\"name\", MAX(\"invoices\".\"invoice_value\") AS max_invoice_value FROM \"invoices\" JOIN \"customers\" ON \"customers\".\"id\" = \"invoices\".\"customer_id\" GROUP BY \"customers\".\"name\" ORDER BY max_invoice_value DESC",
+      "sql": "SELECT \"customers\".\"name\", MAX(\"invoices\".\"invoice_value\") AS max_invoice_value FROM \"invoices\" JOIN \"customers\" ON \"customers\".\"id\" = \"invoices\".\"customer_id\" WHERE invoices.tenant_code = 'demo' AND customers.tenant_code = 'demo' GROUP BY \"customers\".\"name\" ORDER BY max_invoice_value DESC LIMIT 200"
+    },
+    "q46": {
+      "engine": "rules",
+      "generated_sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\"",
+      "sql": "SELECT \"customers\".\"id\", \"customers\".\"name\", \"customers\".\"email\", \"customers\".\"country\", \"customers\".\"segment\" FROM \"customers\" WHERE customers.tenant_code = 'demo' LIMIT 200"
+    },
+    "q47": {
+      "engine": "rules",
+      "generated_sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\"",
+      "sql": "SELECT SUM(\"invoices\".\"invoice_value\") AS total_invoice_value FROM \"invoices\" WHERE invoices.tenant_code = 'demo' LIMIT 200"
+    },
+    "q48": {
+      "engine": "rules",
+      "generated_sql": "SELECT MAX(\"invoices\".\"invoice_value\") AS max_invoice_value FROM \"invoices\"",
+      "sql": "SELECT MAX(\"invoices\".\"invoice_value\") AS max_invoice_value FROM \"invoices\" WHERE invoices.tenant_code = 'demo' LIMIT 200"
+    },
+    "q49": {
+      "engine": "rules",
+      "generated_sql": "SELECT COUNT(*) AS count FROM \"customers\"",
+      "sql": "SELECT COUNT(*) AS count FROM \"customers\" WHERE customers.tenant_code = 'demo' LIMIT 200"
+    },
+    "q50": {
+      "engine": "rules",
+      "generated_sql": "SELECT MAX(\"invoices\".\"invoice_value\") AS max_invoice_value FROM \"invoices\"",
+      "sql": "SELECT MAX(\"invoices\".\"invoice_value\") AS max_invoice_value FROM \"invoices\" WHERE invoices.tenant_code = 'demo' LIMIT 200"
+    }
+  }
+}
