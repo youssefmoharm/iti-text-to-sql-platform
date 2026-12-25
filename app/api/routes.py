@@ -187,14 +187,18 @@ def allowed_schema(db,user,cid):
         if not user.is_tenant_admin and not perms: continue
         cols=list(db.scalars(select(DatabaseColumn).where(DatabaseColumn.table_id==t.id,DatabaseColumn.is_sensitive==False).order_by(DatabaseColumn.ordinal_position)))
         if perms:
-            cp=list(db.scalars(select(ColumnPermission).where(ColumnPermission.table_permission_id.in_([p.id for p in perms]),ColumnPermission.can_read==True))); ids={x.column_id for x in cp}; cols=[c for c in cols if c.id in ids]; filters[t.table_name]={k:v for p in perms for k,v in (p.row_filter or {}).items()}; by_id={c.id:c.column_name for c in cols}; masks.update({by_id[x.column_id]:x.mask_type for x in cp if x.mask_type and x.column_id in by_id})
+            cp=list(db.scalars(select(ColumnPermission).where(ColumnPermission.table_permission_id.in_([p.id for p in perms]),ColumnPermission.can_read==True))); ids={x.column_id for x in cp}; cols=[c for c in cols if c.id in ids]; filters[t.table_name]={k:v for p in perms for k,v in (p.row_filter or {}).items()}; by_id={c.id:c.column_name for c in cols}; masks.setdefault(t.table_name,{}).update({by_id[x.column_id]:x.mask_type for x in cp if x.mask_type and x.column_id in by_id})
             column_rules[t.table_name]={by_id[x.column_id]:{"can_filter":x.can_filter,"can_aggregate":x.can_aggregate} for x in cp if x.column_id in by_id}
         schema[t.table_name]=[c.column_name for c in cols]
     return schema,filters,masks,column_rules
 def mask_rows(rows,masks):
+    """masks maps output column names to a mask kind. Matching ignores case, because Postgres
+    folds unquoted aliases to lower case while the parsed query keeps the original spelling."""
+    kinds={name.lower():kind for name,kind in masks.items()}
     for row in rows:
-        for column,kind in masks.items():
-            if column not in row or row[column] is None: continue
+        for column in list(row):
+            kind=kinds.get(column.lower())
+            if not kind or row[column] is None: continue
             value=str(row[column]); row[column]="***" if kind=="full" else ((value[:2]+"***"+value[-2:]) if kind=="partial" and len(value)>4 else "***")
     return rows
 def grounded_fallback(question,rows,passages):
@@ -213,13 +217,13 @@ def chat_run(body,user,db):
     if intent in {"database","hybrid"}:
         if not cids: raise HTTPException(422,"A database connection is required")
         c=owned(db,DatabaseConnection,cids[0],user); schema,filters,masks,column_rules=allowed_schema(db,user,c.id); raw=""
-        try: raw,sql_engine=generate_sql(body.message,schema); normalized,tables=validate_sql(raw,schema,filters,column_rules=column_rules)
+        try: raw,sql_engine=generate_sql(body.message,schema); normalized,tables,output_masks=validate_sql(raw,schema,filters,column_rules=column_rules,masked=masks)
         except Exception as e:
             q=QueryExecution(tenant_id=user.tenant_id,conversation_id=conv.id,connection_id=c.id,generated_sql=raw or "generation_failed",query_type="select",validation_status="rejected",validation_errors=[str(e)[:500]],applied_row_filters=filters,referenced_tables=[],referenced_columns=[],execution_status="blocked"); db.add(q); audit(db,user,"sql.rejected","query_execution",q.id,{"reason":str(e)[:200]}); db.commit(); raise HTTPException(400,"Generated SQL was rejected by security validation")
         q=QueryExecution(tenant_id=user.tenant_id,conversation_id=conv.id,connection_id=c.id,generated_sql=raw,normalized_sql=normalized,query_type="select",validation_status="approved",applied_row_filters=filters,referenced_tables=tables,referenced_columns=[]); db.add(q); db.flush()
         if intent=="hybrid": pool=ThreadPoolExecutor(max_workers=1); db_future=pool.submit(execute,c,normalized)
         else:
-            try: rows,elapsed=execute(c,normalized); rows=mask_rows(rows,masks); q.execution_status="completed"; q.execution_time_ms=elapsed; q.returned_row_count=len(rows); q.result_preview=rows; evidence.append(f"Database result: {json.dumps(rows,default=str)}"); sql_payload={"query_execution_id":q.id,"query":normalized,"row_count":len(rows),"columns":list(rows[0].keys()) if rows else [],"rows":rows[:50],"row_filters":{t:filters[t] for t in tables if t in filters}}; db_rows=rows; citations.append(("database",None,None,q.id,", ".join(tables),None,1.0))
+            try: rows,elapsed=execute(c,normalized); rows=mask_rows(rows,output_masks); q.execution_status="completed"; q.execution_time_ms=elapsed; q.returned_row_count=len(rows); q.result_preview=rows; evidence.append(f"Database result: {json.dumps(rows,default=str)}"); sql_payload={"query_execution_id":q.id,"query":normalized,"row_count":len(rows),"columns":list(rows[0].keys()) if rows else [],"rows":rows[:50],"row_filters":{t:filters[t] for t in tables if t in filters}}; db_rows=rows; citations.append(("database",None,None,q.id,", ".join(tables),None,1.0))
             except Exception as e: q.execution_status="failed"; q.error_message=str(e)[:500]; audit(db,user,"sql.execution_failed","query_execution",q.id); db.commit(); raise HTTPException(400,"Validated query execution failed")
     if intent in {"document","hybrid"}:
         query_vec=embedding(body.message)
@@ -233,7 +237,7 @@ def chat_run(body,user,db):
             f=db.get(File,ch.file_id); passages.append((f.original_name,ch.page_number,ch.content)); evidence.append(f"Document {f.original_name}, page {ch.page_number}: {ch.content}"); citations.append(("document",f.id,ch.id,None,f.original_name,ch.page_number,score))
     if db_future:
         try:
-            rows,elapsed=db_future.result(); rows=mask_rows(rows,masks); q.execution_status="completed"; q.execution_time_ms=elapsed; q.returned_row_count=len(rows); q.result_preview=rows; evidence.insert(0,f"Database result: {json.dumps(rows,default=str)}"); sql_payload={"query_execution_id":q.id,"query":normalized,"row_count":len(rows),"columns":list(rows[0].keys()) if rows else [],"rows":rows[:50],"row_filters":{t:filters[t] for t in tables if t in filters}}; db_rows=rows; citations.insert(0,("database",None,None,q.id,", ".join(tables),None,1.0))
+            rows,elapsed=db_future.result(); rows=mask_rows(rows,output_masks); q.execution_status="completed"; q.execution_time_ms=elapsed; q.returned_row_count=len(rows); q.result_preview=rows; evidence.insert(0,f"Database result: {json.dumps(rows,default=str)}"); sql_payload={"query_execution_id":q.id,"query":normalized,"row_count":len(rows),"columns":list(rows[0].keys()) if rows else [],"rows":rows[:50],"row_filters":{t:filters[t] for t in tables if t in filters}}; db_rows=rows; citations.insert(0,("database",None,None,q.id,", ".join(tables),None,1.0))
         except Exception as e: q.execution_status="failed"; q.error_message=str(e)[:500]; audit(db,user,"sql.execution_failed","query_execution",q.id); db.commit(); raise HTTPException(400,"Validated query execution failed")
         finally: pool.shutdown(wait=False)
     if intent=="general": answer=safe_llm(history_messages+[{"role":"user","content":body.message}]); answer_engine="model" if answer else "rules"; answer=answer or "Hello. Select a database connection or knowledge base and ask a question about it."

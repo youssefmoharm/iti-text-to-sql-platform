@@ -162,3 +162,47 @@ def test_default_jwt_secret_refused_in_production(monkeypatch):
     with pytest.raises(ValidationError, match="JWT_SECRET"):
         Settings(environment="production", _env_file=None)
     assert Settings(environment="production", jwt_secret="x" * 40, _env_file=None).environment == "production"
+
+
+MASKED = {"customers": {"email": "partial"}}
+CUSTOMERS = {"customers": ["id", "tenant_code", "name", "email", "country"]}
+
+
+@pytest.mark.parametrize(
+    "query, expected",
+    [
+        ("SELECT email FROM customers", {"email": "partial"}),
+        ("SELECT c.email AS contact FROM customers AS c", {"contact": "partial"}),
+        ('SELECT "email" AS "Contact", name FROM customers', {"Contact": "partial"}),
+    ],
+)
+def test_masked_column_follows_its_alias(query, expected):
+    _, _, output_masks = validate_sql(query, CUSTOMERS, masked=MASKED)
+    assert output_masks == expected
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "SELECT UPPER(email) AS e FROM customers",
+        "SELECT email || '' AS e FROM customers",
+        "SELECT SUBSTRING(email FROM 1 FOR 3) AS e FROM customers",
+        "SELECT x.e FROM (SELECT email AS e FROM customers) AS x",
+        "WITH x AS (SELECT email AS e FROM customers) SELECT e FROM x",
+        "SELECT name FROM customers WHERE email LIKE 'a%'",
+        "SELECT name FROM customers ORDER BY email",
+        "SELECT email AS e FROM customers ORDER BY e",
+        "SELECT (SELECT MAX(email) FROM customers) AS e",
+        "SELECT name FROM customers UNION SELECT email FROM customers",
+        "SELECT CASE WHEN id > 0 THEN email END AS e FROM customers",
+        "SELECT COUNT(DISTINCT email) AS n FROM customers",
+    ],
+)
+def test_masked_column_cannot_be_derived(query):
+    with pytest.raises(UnsafeSQL):
+        validate_sql(query, CUSTOMERS, masked=MASKED)
+
+
+def test_mask_rows_matches_postgres_folded_alias():
+    rows = [{"contact": "someone@example.com", "name": "A"}]
+    assert mask_rows(rows, {"Contact": "partial"})[0] == {"contact": "so***om", "name": "A"}
