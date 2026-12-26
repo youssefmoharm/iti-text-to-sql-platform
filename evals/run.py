@@ -106,10 +106,11 @@ def connection(admin, database):
 
 
 def readable_schema(conn):
-    schema = defaultdict(list)
-    for _, table, _, column, *_ in core.discover(conn)["columns"]:
+    schema, types = defaultdict(list), defaultdict(dict)
+    for _, table, _, column, kind, *_ in core.discover(conn)["columns"]:
         schema[table].append(column)
-    return dict(schema)
+        types[table][column] = kind
+    return dict(schema), dict(types)
 
 
 def expected_results(admin, question):
@@ -118,22 +119,24 @@ def expected_results(admin, question):
         return [conn.execute(query).fetchall() for query in question["gold"]]
 
 
-def ask(question, conn, schema, filters, model=None, recorded=None):
+def ask(question, conn, schema, types, filters, model=None, recorded=None):
     """Run one question through the platform. Returns (rows or None, details).
 
     ``recorded`` is an earlier result whose SQL is used again instead of generating new SQL."""
+    masks = data.MASKS[question["db"]]
     details = {"engine": None, "sql": None, "outcome": None, "error": None}
     if core.classify(question["question"], True, False) not in {"database", "hybrid"}:
         return None, {**details, "outcome": "misrouted"}
     if recorded:
         raw, details["engine"] = recorded["sql"], recorded["engine"]
     else:
-        raw, details["engine"] = core.generate_sql(question["question"], schema)
+        description = core.describe_schema(conn, schema, types, filters, masks) if model else None
+        raw, details["engine"] = core.generate_sql(question["question"], schema, description)
     if model:
         model.check()
     details["sql"] = raw
     try:
-        safe, *_ = core.validate_sql(raw, schema, filters, masked=data.MASKS[question["db"]])
+        safe, *_ = core.validate_sql(raw, schema, filters, masked=masks)
     except Exception as error:  # chat_run treats any validator failure as a rejection
         return None, {**details, "outcome": "rejected", "error": str(error)[:300]}
     try:
@@ -215,8 +218,14 @@ def main():
 
     data.build(admin)
     connections = {name: connection(admin, name) for name in data.DATABASES}
-    schemas = {name: readable_schema(conn) for name, conn in connections.items()}
+    readable = {name: readable_schema(conn) for name, conn in connections.items()}
+    schemas = {name: schema for name, (schema, _) in readable.items()}
     filters = {name: {t: data.ROW_FILTERS[name] for t, columns in schema.items() if data.ROW_FILTERS[name] and set(data.ROW_FILTERS[name]) <= set(columns)} for name, schema in schemas.items()}
+
+    if core.settings.llm_value_hints:  # a silent failure here would waste a whole run
+        shown = json.dumps(core.describe_schema(connections["sales"], *readable["sales"], filters["sales"], data.MASKS["sales"]))
+        if "overdue" not in shown or "@" in shown or ".example" in shown:
+            sys.exit("The schema description is missing stored values, or shows values it must not.")
 
     args.out.mkdir(parents=True, exist_ok=True)
     stem = re.sub(r"[^a-z0-9.]+", "-", generator.lower()).strip("-") + ("-heldout" if args.set == "heldout" else "") + ("-replay" if earlier else "")
@@ -238,7 +247,7 @@ def main():
     for question in batch:
         db = question["db"]
         try:
-            rows, details = ask(question, connections[db], schemas[db], filters[db], model, recorded.get(question["id"]))
+            rows, details = ask(question, connections[db], *readable[db], filters[db], model, recorded.get(question["id"]))
         except ProviderUnavailable as error:
             sys.exit(f"Stopped at {question['id']}: the model is unavailable ({error}). Run the same command again to continue.")
         result = score(question, rows, details, expected_results(admin, question))

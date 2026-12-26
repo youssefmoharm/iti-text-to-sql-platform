@@ -193,7 +193,7 @@ def test_database_and_hybrid_chat_with_permissions(client, auth_headers, db, mon
     monkeypatch.setattr(
         routes,
         "generate_sql",
-        lambda question, schema: ('SELECT SUM("invoice_value") AS total FROM invoices', "model"),
+        lambda question, schema, description=None: ('SELECT SUM("invoice_value") AS total FROM invoices', "model"),
     )
 
     conversation = client.post(
@@ -232,7 +232,7 @@ def test_chat_rejects_column_filter_permission_violation(client, auth_headers, d
     monkeypatch.setattr(
         routes,
         "generate_sql",
-        lambda question, schema: ('SELECT "status" FROM invoices WHERE "invoice_value" > 100', "model"),
+        lambda question, schema, description=None: ('SELECT "status" FROM invoices WHERE "invoice_value" > 100', "model"),
     )
     conversation = client.post(
         "/api/conversations",
