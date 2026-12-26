@@ -1,8 +1,8 @@
-"""Builds the two throwaway databases the evaluation runs against.
+"""Builds the throwaway databases the evaluation runs against.
 
 ``sales`` is the hosted demo's database (demo/init-business.sql) with more rows, because with
 its original ten invoices a wrong query can land on the right number by luck. ``company`` is a
-larger schema that the prompts were never adjusted for. The rows come from a fixed random seed,
+larger schema. ``clinic`` belongs to the held-out questions. The rows come from a fixed random seed,
 so every run sees the same data.
 
 Each database also gets a ``gold`` schema of views holding only what the user is allowed to
@@ -17,10 +17,10 @@ import psycopg
 from psycopg import sql
 
 ROOT = Path(__file__).resolve().parents[1]
-DATABASES = {"sales": "text2sql_eval_sales", "company": "text2sql_eval_company"}
-ROW_FILTERS = {"sales": {"tenant_code": "demo"}, "company": {}}
+DATABASES = {"sales": "text2sql_eval_sales", "company": "text2sql_eval_company", "clinic": "text2sql_eval_clinic"}
+ROW_FILTERS = {"sales": {"tenant_code": "demo"}, "company": {}, "clinic": {"clinic_code": "north"}}
 # The hosted demo also masks customer e-mails, which limits how a query may use that column.
-MASKS = {"sales": {"customers": {"email": "partial"}}, "company": {}}
+MASKS = {"sales": {"customers": {"email": "partial"}}, "company": {}, "clinic": {"patients": {"phone": "full"}}}
 READER, READER_PASSWORD = "text2sql_eval_reader", "text2sql_eval_reader"
 SEED = 20261225
 
@@ -133,21 +133,65 @@ def _fill_company(cur):
     _copy(cur, "returns", "id,order_line_id,returned_on,reason,refund_amount", returned)
 
 
+def _fill_clinic(cur):
+    rng = Random(SEED + 2)
+    cur.execute((ROOT / "evals" / "clinic.sql").read_text(encoding="utf-8"))
+    first = ["Amira", "Bassem", "Carla", "Daoud", "Elena", "Fares", "Ghada", "Hadi", "Ines", "Jamil", "Kenza", "Lotfy", "Maya", "Nabil", "Ola", "Rami"]
+    last = ["Abadi", "Badawi", "Chahine", "Darwish", "Eid", "Fikry", "Gaber", "Habib", "Issa", "Jaber", "Kamel", "Labib", "Maher", "Nasr"]
+    names = [f"{a} {b}" for a in first for b in last]
+    rng.shuffle(names)
+    specialties = ["Cardiology", "Dermatology", "Pediatrics", "Orthopedics", "General Practice", "ENT"]
+    fees = rng.sample(range(200, 900, 10), 24)
+    doctors = [(i, "south" if i % 4 == 0 else "north", f"Dr. {names[-i]}", specialties[i % 6] if i <= 12 else rng.choice(specialties),
+                _day(rng, date(2014, 1, 1), date(2025, 12, 31)), fees[i - 1]) for i in range(1, 25)]
+    _copy(cur, "doctors", "id,clinic_code,full_name,specialty,joined_on,consultation_fee", doctors)
+    patients = [(i, "south" if i % 5 == 0 else "north", names[i - 1], f"+20 10 {rng.randrange(10**7, 10**8)}", rng.choice("FFM"),
+                 _day(rng, date(1940, 1, 1), date(2024, 12, 31)), rng.choice(["Cairo", "Cairo", "Giza", "Tanta", "Mansoura"]),
+                 rng.choice([None, None, "AXA", "Allianz", "MetLife"])) for i in range(1, 181)]
+    _copy(cur, "patients", "id,clinic_code,full_name,phone,gender,birth_date,city,insurance_provider", patients)
+    medicines = [(i, name, form, rng.randrange(100, 9000) / 100) for i, (name, form) in enumerate([
+        ("Paracetamol", "tablet"), ("Ibuprofen", "tablet"), ("Amoxicillin", "capsule"), ("Omeprazole", "capsule"), ("Cetirizine", "tablet"),
+        ("Salbutamol", "inhaler"), ("Hydrocortisone", "cream"), ("Ambroxol", "syrup"), ("Atorvastatin", "tablet"), ("Bisoprolol", "tablet"),
+        ("Clotrimazole", "cream"), ("Diclofenac", "gel"), ("Insulin", "injection"), ("Lactulose", "syrup"), ("Vitamin D", "drops")], start=1)]
+    _copy(cur, "medicines", "id,name,form,unit_price", medicines)
+    appointments, payments, prescriptions = [], [], []
+    by_clinic = {code: ([d for d in doctors[1:] if d[1] == code], [p for p in patients[6:] if p[1] == code]) for code in ("north", "south")}
+    for i in range(1, 1501):  # the first doctor and the first six patients have no appointments
+        code = "south" if rng.random() < 0.25 else "north"
+        doctor, patient = rng.choice(by_clinic[code][0]), rng.choice(by_clinic[code][1])
+        moment = datetime.combine(_day(rng, date(2025, 1, 1), date(2026, 11, 30)), datetime.min.time()) + timedelta(minutes=15 * rng.randrange(32, 72))
+        kind = rng.choice(["new", "new", "follow_up", "follow_up", "follow_up", "emergency"])
+        status = rng.choice(["completed"] * 7 + ["cancelled", "cancelled", "no_show"])
+        appointments.append((i, code, patient[0], doctor[0], moment, rng.choice([15, 20, 30, 30, 45]), kind, status))
+        if status != "completed":
+            continue
+        if rng.random() < 0.9:  # some completed visits are still unpaid
+            payments.append((len(payments) + 1, code, i, round(doctor[5] * rng.choice([1, 1, 0.8, 0.5]), 2),
+                             rng.choice(["cash", "cash", "card", "insurance", "bank_transfer"]), moment.date() + timedelta(days=rng.randrange(0, 20))))
+        for medicine in rng.sample(medicines[:-1], rng.choice([0, 1, 1, 2, 3])):  # the last medicine is never prescribed
+            prescriptions.append((len(prescriptions) + 1, code, i, medicine[0], rng.randrange(1, 5), rng.choice([5, 7, 10, 14, 30])))
+    _copy(cur, "appointments", "id,clinic_code,patient_id,doctor_id,starts_at,duration_minutes,visit_type,status", appointments)
+    _copy(cur, "payments", "id,clinic_code,appointment_id,amount,method,paid_on", payments)
+    _copy(cur, "prescriptions", "id,clinic_code,appointment_id,medicine_id,quantity,days", prescriptions)
+
+
 def build(admin: dict) -> None:
-    """Drop and recreate both databases and the read-only role that the platform logs in as."""
+    """Drop and recreate the databases and the read-only role that the platform logs in as."""
     with psycopg.connect(**admin, autocommit=True) as conn:
         for name in DATABASES.values():
             conn.execute(sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(name)))
             conn.execute(sql.SQL("CREATE DATABASE {} TEMPLATE template0 ENCODING 'UTF8'").format(sql.Identifier(name)))
         conn.execute(sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(READER)))
         conn.execute(sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(sql.Identifier(READER), sql.Literal(READER_PASSWORD)))
-    for key, fill in (("sales", _fill_sales), ("company", _fill_company)):
+    for key, fill in (("sales", _fill_sales), ("company", _fill_company), ("clinic", _fill_clinic)):
         with psycopg.connect(**{**admin, "dbname": DATABASES[key]}) as conn, conn.cursor() as cur:
             fill(cur)
             cur.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='public'")
             tables = [row[0] for row in cur.fetchall()]
+            cur.execute("SELECT table_name FROM information_schema.columns WHERE table_schema='public' AND column_name = ANY(%s)", [list(ROW_FILTERS[key])])
+            shared = {row[0] for row in cur.fetchall()}
             cur.execute("CREATE SCHEMA gold")
             for table in tables:
-                where = " AND ".join(f"{column} = '{value}'" for column, value in ROW_FILTERS[key].items()) or "TRUE"
+                where = " AND ".join(f"{column} = '{value}'" for column, value in ROW_FILTERS[key].items() if table in shared) or "TRUE"
                 cur.execute(f"CREATE VIEW gold.{table} AS SELECT * FROM public.{table} WHERE {where}")
             cur.execute(f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {READER}")

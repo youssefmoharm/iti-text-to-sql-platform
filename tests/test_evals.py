@@ -55,10 +55,11 @@ def test_wilson_interval():
     assert round(low, 3) == 0.711 and round(high, 3) == 0.867
 
 
-def test_question_set_is_well_formed():
-    questions = run.load_questions()
-    assert len(questions) == 100
-    assert len({q["id"] for q in questions}) == len({q["question"] for q in questions}) == 100
+@pytest.mark.parametrize("name, size", [("main", 100), ("heldout", 60)])
+def test_question_sets_are_well_formed(name, size):
+    questions = run.load_questions(name)
+    assert len(questions) == size
+    assert len({q["id"] for q in questions}) == len({q["question"] for q in questions}) == size
     assert all(q["db"] in run.data.DATABASES and q["gold"] for q in questions)
 
 
