@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     llm_timeout: float = 25
     # Tried in order when llm_model is rate limited or down, on the same endpoint and key.
     llm_fallback_models: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    # Show the model the stored values of permitted columns that hold a short list, such as a status.
+    llm_value_hints: bool = True
     embedding_model: str | None = None
     embedding_base_url: str | None = None
     embedding_api_key: str | None = None

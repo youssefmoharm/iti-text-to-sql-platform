@@ -30,6 +30,7 @@ HERE = Path(__file__).resolve().parent
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 MAX_ATTEMPTS = 6
 LONGEST_WAIT = 120
+QUESTION_SETS = {"main": "questions.jsonl", "heldout": "questions_heldout.jsonl"}
 REASONS = {
     "wrong_result": "The query ran but returned the wrong data",
     "rejected": "The platform's SQL validator refused the query",
@@ -84,14 +85,14 @@ class PatientModel:
             raise ProviderUnavailable(self.gave_up)
 
 
-def load_questions():
-    return [json.loads(line) for line in (HERE / "questions.jsonl").read_text(encoding="utf-8").splitlines() if line]
+def load_questions(name="main"):
+    return [json.loads(line) for line in (HERE / QUESTION_SETS[name]).read_text(encoding="utf-8").splitlines() if line]
 
 
-def fingerprint():
+def fingerprint(questions="main"):
     """Identifies the questions, data and rules, so results from different versions are never mixed."""
     digest = hashlib.sha256()
-    for path in (HERE / "questions.jsonl", HERE / "data.py", HERE / "company.sql", HERE / "scoring.py",
+    for path in (HERE / QUESTION_SETS[questions], HERE / "data.py", HERE / "company.sql", HERE / "clinic.sql", HERE / "scoring.py",
                  HERE.parent / "demo" / "init-business.sql", HERE.parent / "app" / "services" / "core.py"):
         digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
     return digest.hexdigest()[:16]
@@ -105,10 +106,11 @@ def connection(admin, database):
 
 
 def readable_schema(conn):
-    schema = defaultdict(list)
-    for _, table, _, column, *_ in core.discover(conn)["columns"]:
+    schema, types = defaultdict(list), defaultdict(dict)
+    for _, table, _, column, kind, *_ in core.discover(conn)["columns"]:
         schema[table].append(column)
-    return dict(schema)
+        types[table][column] = kind
+    return dict(schema), dict(types)
 
 
 def expected_results(admin, question):
@@ -117,22 +119,24 @@ def expected_results(admin, question):
         return [conn.execute(query).fetchall() for query in question["gold"]]
 
 
-def ask(question, conn, schema, filters, model=None, recorded=None):
+def ask(question, conn, schema, types, filters, model=None, recorded=None):
     """Run one question through the platform. Returns (rows or None, details).
 
     ``recorded`` is an earlier result whose SQL is used again instead of generating new SQL."""
+    masks = data.MASKS[question["db"]]
     details = {"engine": None, "sql": None, "outcome": None, "error": None}
     if core.classify(question["question"], True, False) not in {"database", "hybrid"}:
         return None, {**details, "outcome": "misrouted"}
     if recorded:
         raw, details["engine"] = recorded["sql"], recorded["engine"]
     else:
-        raw, details["engine"] = core.generate_sql(question["question"], schema)
+        description = core.describe_schema(conn, schema, types, filters, masks) if model else None
+        raw, details["engine"] = core.generate_sql(question["question"], schema, description)
     if model:
         model.check()
     details["sql"] = raw
     try:
-        safe, *_ = core.validate_sql(raw, schema, filters, masked=data.MASKS[question["db"]])
+        safe, *_ = core.validate_sql(raw, schema, filters, masked=masks)
     except Exception as error:  # chat_run treats any validator failure as a rejection
         return None, {**details, "outcome": "rejected", "error": str(error)[:300]}
     try:
@@ -153,7 +157,8 @@ def report(run):
     results = run["results"]
     total, correct = len(results), sum(r["outcome"] == "correct" for r in results)
     low, high = wilson(correct, total)
-    lines = [f"# Text-to-SQL accuracy: {run['generator']}", "",
+    suffix = ", held-out questions" if run.get("questions") == "heldout" else ""
+    lines = [f"# Text-to-SQL accuracy: {run['generator']}{suffix}", "",
              f"**{correct} of {total} questions answered correctly ({100 * correct / total:.0f}%).** "
              f"95% confidence interval: {100 * low:.0f}% to {100 * high:.0f}%.", "",
              f"Run on {run['finished_at'][:10]}, evaluation version `{run['fingerprint']}`. Method and limits: "
@@ -187,6 +192,7 @@ def main():
     parser.add_argument("--rules", action="store_true", help="measure the rule-based generator instead of the model")
     parser.add_argument("--replay", type=Path, metavar="RESULTS.json",
                         help="reuse the SQL of an earlier run, to measure a change in validation or execution without model calls")
+    parser.add_argument("--set", choices=QUESTION_SETS, default="main", help="which questions to ask (default main)")
     parser.add_argument("--interval", type=float, default=10, help="seconds between model calls (default 10, for free-tier limits)")
     parser.add_argument("--limit", type=int, help="stop after this many questions; run again to continue (for daily request limits)")
     parser.add_argument("--out", type=Path, default=HERE / "results")
@@ -212,29 +218,36 @@ def main():
 
     data.build(admin)
     connections = {name: connection(admin, name) for name in data.DATABASES}
-    schemas = {name: readable_schema(conn) for name, conn in connections.items()}
-    filters = {name: {t: data.ROW_FILTERS[name] for t in schema if data.ROW_FILTERS[name]} for name, schema in schemas.items()}
+    readable = {name: readable_schema(conn) for name, conn in connections.items()}
+    schemas = {name: schema for name, (schema, _) in readable.items()}
+    filters = {name: {t: data.ROW_FILTERS[name] for t, columns in schema.items() if data.ROW_FILTERS[name] and set(data.ROW_FILTERS[name]) <= set(columns)} for name, schema in schemas.items()}
+
+    if core.settings.llm_value_hints:  # a silent failure here would waste a whole run
+        shown = json.dumps(core.describe_schema(connections["sales"], *readable["sales"], filters["sales"], data.MASKS["sales"]))
+        if "overdue" not in shown or "@" in shown or ".example" in shown:
+            sys.exit("The schema description is missing stored values, or shows values it must not.")
 
     args.out.mkdir(parents=True, exist_ok=True)
-    stem = re.sub(r"[^a-z0-9.]+", "-", generator.lower()).strip("-") + ("-replay" if earlier else "")
+    stem = re.sub(r"[^a-z0-9.]+", "-", generator.lower()).strip("-") + ("-heldout" if args.set == "heldout" else "") + ("-replay" if earlier else "")
     partial = args.out / f"{stem}.partial.json"
-    run = {"generator": generator, "fingerprint": fingerprint(), "results": []}
+    run = {"generator": generator, "questions": args.set, "fingerprint": fingerprint(args.set), "results": []}
     recorded = {}
     if earlier:
         run["replayed_from"] = {key: earlier[key] for key in ("finished_at", "fingerprint")}
         recorded = {result["id"]: result for result in earlier["results"]}
     if partial.exists():
         saved = json.loads(partial.read_text(encoding="utf-8"))
-        if saved["fingerprint"] == run["fingerprint"]:
-            run = saved
-            print(f"Resuming after {len(run['results'])} questions")
+        if saved["fingerprint"] != run["fingerprint"]:
+            sys.exit(f"{partial} was made with a different version. Finish it with that version, or delete it.")
+        run = saved
+        print(f"Resuming after {len(run['results'])} questions")
     done = {result["id"] for result in run["results"]}
-    waiting = [question for question in load_questions() if question["id"] not in done]
+    waiting = [question for question in load_questions(args.set) if question["id"] not in done]
     batch = waiting if args.limit is None else waiting[:args.limit]
     for question in batch:
         db = question["db"]
         try:
-            rows, details = ask(question, connections[db], schemas[db], filters[db], model, recorded.get(question["id"]))
+            rows, details = ask(question, connections[db], *readable[db], filters[db], model, recorded.get(question["id"]))
         except ProviderUnavailable as error:
             sys.exit(f"Stopped at {question['id']}: the model is unavailable ({error}). Run the same command again to continue.")
         result = score(question, rows, details, expected_results(admin, question))

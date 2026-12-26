@@ -13,7 +13,7 @@ Demo: https://iti-text-to-sql-platform.vercel.app (opens as a read-only viewer o
 ## How a question is handled
 
 1. A keyword router decides whether the question needs the database, the documents, or both.
-2. The user's permissions are applied to the cached schema. Only tables and columns they can read are passed to the SQL generator.
+2. The user's permissions are applied to the cached schema. Only tables and columns they can read are passed to the SQL generator. The model also sees each column's type and, for text columns that hold a short list of repeating values such as a status, the values themselves. They are read with the user's row filters, never from masked or restricted columns, and `LLM_VALUE_HINTS=false` turns this off.
 3. SQL comes from an OpenAI-compatible model if one is configured. If the model is rate limited or down, the models in `LLM_FALLBACK_MODELS` are tried next. Without a model, or when every call fails (timeout, no credit, output that isn't JSON), a rule-based generator in `app/services/core.py` handles aggregates, `by <column>` grouping (it follows `*_id` foreign keys for joins), top N and status filters. The response's `model` and `engine` fields say which one ran. SQL from either path goes through the same validator.
 4. The SQL is parsed with SQLGlot. Anything that isn't a single SELECT is rejected, as are comments, system schemas, `*` projections, unknown columns and functions like `pg_read_file`. Mandatory row filters (for example `tenant_code = 'demo'`) are added to every SELECT scope that reads a filtered table, using that table's alias, so joins, subqueries, CTEs and UNION branches are covered; next to an outer join the table is filtered before it is joined, so rows without a match are kept. A `LIMIT` is enforced.
 5. The query runs in a read-only transaction with a statement timeout, using credentials that are Fernet-encrypted at rest. Masked columns are redacted in the result.
@@ -92,7 +92,7 @@ Connections used for chat should log in as a database role that only has `SELECT
 ## Tests
 
 ```bash
-pytest                                        # 128 tests, SQLite, no network
+pytest                                        # 138 tests, SQLite, no network
 python scripts/smoke_demo.py http://localhost:8000
 ```
 

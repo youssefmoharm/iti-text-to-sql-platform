@@ -12,6 +12,18 @@ Measures one thing: how often the platform turns a plain-English question into S
 
 The questions and correct queries were written, with an AI coding assistant (Claude), and committed before any model was run on them. If a question turns out to be wrong or ambiguous, fix it for every model, say so in the commit and run everything again. The version in each report changes with the questions, data, scoring or SQL pipeline, so results with different versions are not comparable.
 
+## Held-out questions
+
+[`questions_heldout.jsonl`](questions_heldout.jsonl) has 60 more questions, about a third database (`clinic`) with row filters and a masked column. They were committed on 26 December 2026, before the work on showing the model stored values began. The main set's failures were known by then and guided that work, so a higher score on it could just mean the changes fit those questions. The held-out set is the fair test:
+
+- Don't change prompts or code because of a held-out answer. Use the main set for that.
+- Report held-out results before and after a change, each from a single run.
+- Once its failures have been used to improve the platform, it stops being held out and needs replacing.
+
+```bash
+python -m evals.run --set heldout
+```
+
 ## What the number doesn't cover
 
 - Questions about uploaded documents, or that mix documents with data.
@@ -22,7 +34,7 @@ The questions and correct queries were written, with an AI coding assistant (Cla
 
 ## Running it
 
-It needs a local PostgreSQL server and a superuser on it, because it creates and drops two databases (`text2sql_eval_sales`, `text2sql_eval_company`) and a role. It refuses any other host.
+It needs a local PostgreSQL server and a superuser on it, because it creates and drops three databases (`text2sql_eval_sales`, `text2sql_eval_company`, `text2sql_eval_clinic`) and a role. It refuses any other host.
 
 ```bash
 export EVAL_PGHOST=localhost EVAL_PGUSER=postgres EVAL_PGPASSWORD=postgres
