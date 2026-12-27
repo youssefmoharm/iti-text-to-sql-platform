@@ -1,0 +1,608 @@
+{
+ "generator": "openai/gpt-oss-120b",
+ "questions": "heldout",
+ "fingerprint": "39bdf415944d3878",
+ "results": [
+  {
+   "id": "h01",
+   "db": "clinic",
+   "kind": "single table",
+   "question": "How many patients are registered?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS patient_count FROM patients;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h02",
+   "db": "clinic",
+   "kind": "single table",
+   "question": "How many female patients do we have?",
+   "engine": "model",
+   "sql": "SELECT 'F'::text AS gender,\n       COUNT(*) AS female_patient_count\nFROM patients\nWHERE gender = 'F';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h03",
+   "db": "clinic",
+   "kind": "single table",
+   "question": "How many doctors work in each specialty?",
+   "engine": "model",
+   "sql": "SELECT d.specialty AS specialty,\n       COUNT(d.id) AS doctor_count\nFROM doctors AS d\nGROUP BY d.specialty\nORDER BY d.specialty;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h04",
+   "db": "clinic",
+   "kind": "single table",
+   "question": "What is the average consultation fee?",
+   "engine": "model",
+   "sql": "SELECT AVG(consultation_fee) AS average_consultation_fee\nFROM doctors;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h05",
+   "db": "clinic",
+   "kind": "single table",
+   "question": "List the names of our cardiologists.",
+   "engine": "model",
+   "sql": "SELECT d.full_name AS doctor_name\nFROM doctors d\nWHERE d.specialty = 'Cardiology';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h06",
+   "db": "clinic",
+   "kind": "single table",
+   "question": "Which doctor charges the highest consultation fee?",
+   "engine": "model",
+   "sql": "SELECT d.id AS doctor_id,\n       d.full_name AS doctor_name,\n       d.consultation_fee AS consultation_fee\nFROM doctors d\nORDER BY d.consultation_fee DESC\nLIMIT 1;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h07",
+   "db": "clinic",
+   "kind": "single table",
+   "question": "How many patients live in Giza?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS giza_patient_count\nFROM patients\nWHERE city = 'Giza';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h08",
+   "db": "clinic",
+   "kind": "missing or excluded",
+   "question": "How many patients have no insurance?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS patient_count\nFROM patients\nWHERE insurance_provider IS NULL;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h09",
+   "db": "clinic",
+   "kind": "single table",
+   "question": "How many patients does each insurance provider cover?",
+   "engine": "model",
+   "sql": "SELECT\n  insurance_provider,\n  COUNT(id) AS patient_count\nFROM patients\nGROUP BY insurance_provider;",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "h10",
+   "db": "clinic",
+   "kind": "single table",
+   "question": "How many appointments did patients miss without cancelling?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS missed_appointments\nFROM appointments\nWHERE status = 'no_show';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h11",
+   "db": "clinic",
+   "kind": "single table",
+   "question": "How many appointments were cancelled?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS cancelled_appointments\nFROM appointments\nWHERE status = 'cancelled';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h12",
+   "db": "clinic",
+   "kind": "single table",
+   "question": "What is the average length of an appointment in minutes?",
+   "engine": "model",
+   "sql": "SELECT AVG(duration_minutes) AS average_duration_minutes\nFROM appointments;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h13",
+   "db": "clinic",
+   "kind": "single table",
+   "question": "How many follow-up visits were completed?",
+   "engine": "model",
+   "sql": "SELECT\n  'follow_up'::text AS visit_type,\n  'completed'::text AS status,\n  COUNT(*) AS follow_up_completed_count\nFROM appointments\nWHERE visit_type = 'follow_up'\n  AND status = 'completed';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h14",
+   "db": "clinic",
+   "kind": "single table",
+   "question": "How many appointments are there of each visit type?",
+   "engine": "model",
+   "sql": "SELECT\n    visit_type,\n    COUNT(*) AS appointment_count\nFROM appointments\nGROUP BY visit_type\nORDER BY visit_type;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h15",
+   "db": "clinic",
+   "kind": "single table",
+   "question": "How much money have we received in total?",
+   "engine": "model",
+   "sql": "SELECT SUM(amount) AS total_received FROM payments;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h16",
+   "db": "clinic",
+   "kind": "single table",
+   "question": "How much was paid by bank transfer?",
+   "engine": "model",
+   "sql": "SELECT method AS payment_method,\n       SUM(amount) AS total_bank_transfer\nFROM payments\nWHERE method = 'bank_transfer'\nGROUP BY method;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h17",
+   "db": "clinic",
+   "kind": "single table",
+   "question": "Show the total amount received by payment method, largest first.",
+   "engine": "model",
+   "sql": "SELECT p.method AS payment_method,\n       SUM(p.amount) AS total_amount\nFROM payments AS p\nGROUP BY p.method\nORDER BY total_amount DESC;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h18",
+   "db": "clinic",
+   "kind": "single table",
+   "question": "Which medicines come as a cream?",
+   "engine": "model",
+   "sql": "SELECT\n  m.id AS medicine_id,\n  m.name AS medicine_name,\n  m.form AS medicine_form\nFROM medicines AS m\nWHERE m.form = 'cream';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h19",
+   "db": "clinic",
+   "kind": "single table",
+   "question": "What is the cheapest medicine?",
+   "engine": "model",
+   "sql": "SELECT name AS medicine_name,\n       unit_price AS price\nFROM medicines\nORDER BY unit_price ASC\nLIMIT 1;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h20",
+   "db": "clinic",
+   "kind": "single table",
+   "question": "Which medicines cost more than 50?",
+   "engine": "model",
+   "sql": "SELECT\n  id AS medicine_id,\n  name AS medicine_name,\n  unit_price AS price\nFROM medicines\nWHERE unit_price > 50;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h21",
+   "db": "clinic",
+   "kind": "dates",
+   "question": "How many appointments were scheduled in May 2026?",
+   "engine": "model",
+   "sql": "SELECT COUNT(id) AS appointment_count\nFROM appointments\nWHERE starts_at >= TIMESTAMP '2026-05-01 00:00:00'\n  AND starts_at < TIMESTAMP '2026-06-01 00:00:00';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h22",
+   "db": "clinic",
+   "kind": "dates",
+   "question": "How many appointments were there from 10 to 20 March 2026, including both days?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS appointment_count\nFROM appointments\nWHERE starts_at >= DATE '2026-03-10'\n  AND starts_at < DATE '2026-03-21';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h23",
+   "db": "clinic",
+   "kind": "dates",
+   "question": "How much did we receive in each month of 2025?",
+   "engine": "model",
+   "sql": "SELECT date_trunc('month', paid_on)::date AS month,\n       SUM(amount) AS total_received\nFROM payments\nWHERE paid_on >= DATE '2025-01-01'\n  AND paid_on < DATE '2026-01-01'\nGROUP BY month\nORDER BY month;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h24",
+   "db": "clinic",
+   "kind": "dates",
+   "question": "How many patients were born before 1970?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS patient_count,\n       DATE '1970-01-01' AS cutoff_date\nFROM patients\nWHERE birth_date < DATE '1970-01-01';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h25",
+   "db": "clinic",
+   "kind": "dates",
+   "question": "Who is our oldest patient?",
+   "engine": "model",
+   "sql": "SELECT p.full_name AS patient_name,\n       p.birth_date AS birth_date\nFROM patients p\nORDER BY p.birth_date ASC\nLIMIT 1;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h26",
+   "db": "clinic",
+   "kind": "dates",
+   "question": "Which doctors joined after 2020?",
+   "engine": "model",
+   "sql": "SELECT d.id AS doctor_id,\n       d.full_name,\n       d.specialty,\n       d.joined_on\nFROM doctors AS d\nWHERE d.joined_on > DATE '2020-12-31';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h27",
+   "db": "clinic",
+   "kind": "dates",
+   "question": "How many appointments start before 9 in the morning?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS appointment_count,\n       9 AS hour_limit\nFROM appointments\nWHERE EXTRACT(HOUR FROM starts_at) < 9;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h28",
+   "db": "clinic",
+   "kind": "dates",
+   "question": "Which year had more appointments, 2025 or 2026?",
+   "engine": "model",
+   "sql": "SELECT EXTRACT(YEAR FROM starts_at)::int AS year,\n       COUNT(*) AS appointment_count\nFROM appointments\nWHERE EXTRACT(YEAR FROM starts_at) IN (2025, 2026)\nGROUP BY year\nORDER BY year;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h29",
+   "db": "clinic",
+   "kind": "join",
+   "question": "How many completed appointments did each doctor have?",
+   "engine": "model",
+   "sql": "SELECT d.id AS doctor_id,\n       d.full_name AS doctor_name,\n       COUNT(a.id) AS completed_appointments\nFROM doctors d\nLEFT JOIN appointments a\n       ON a.doctor_id = d.id\n      AND a.status = 'completed'\nGROUP BY d.id, d.full_name\nORDER BY d.id;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h30",
+   "db": "clinic",
+   "kind": "join",
+   "question": "Which specialty has the most appointments?",
+   "engine": "model",
+   "sql": "SELECT d.specialty AS specialty,\n       COUNT(a.id) AS appointment_count\nFROM appointments a\nJOIN doctors d ON a.doctor_id = d.id\nGROUP BY d.specialty\nORDER BY appointment_count DESC\nLIMIT 1;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h31",
+   "db": "clinic",
+   "kind": "join",
+   "question": "How much money did each specialty bring in?",
+   "engine": "model",
+   "sql": "SELECT d.specialty AS specialty,\n       COALESCE(SUM(p.amount), 0) AS total_revenue\nFROM doctors d\nLEFT JOIN appointments a\n       ON a.doctor_id = d.id\n      AND a.clinic_code = d.clinic_code\nLEFT JOIN payments p\n       ON p.appointment_id = a.id\n      AND p.clinic_code = a.clinic_code\nGROUP BY d.specialty\nORDER BY d.specialty;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h32",
+   "db": "clinic",
+   "kind": "join",
+   "question": "Who are the top 3 doctors by money received?",
+   "engine": "model",
+   "sql": "SELECT d.id AS doctor_id,\n       d.full_name AS doctor_name,\n       COALESCE(SUM(p.amount), 0) AS total_received\nFROM doctors d\nLEFT JOIN appointments a ON a.doctor_id = d.id\nLEFT JOIN payments p ON p.appointment_id = a.id\nGROUP BY d.id, d.full_name\nORDER BY total_received DESC\nLIMIT 3;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h33",
+   "db": "clinic",
+   "kind": "join",
+   "question": "Which patient has had the most completed appointments?",
+   "engine": "model",
+   "sql": "SELECT p.id AS patient_id,\n       p.full_name AS patient_name,\n       COUNT(a.id) AS completed_appointments\nFROM patients p\nJOIN appointments a ON a.patient_id = p.id\nWHERE a.status = 'completed'\nGROUP BY p.id, p.full_name\nORDER BY completed_appointments DESC\nLIMIT 1;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h34",
+   "db": "clinic",
+   "kind": "join",
+   "question": "How many emergency visits did the pediatrics doctors handle?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS emergency_visits_count\nFROM appointments a\nJOIN doctors d ON a.doctor_id = d.id\nWHERE a.visit_type = 'emergency'\n  AND d.specialty = 'Pediatrics';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h35",
+   "db": "clinic",
+   "kind": "join",
+   "question": "What is the most prescribed medicine by number of prescriptions?",
+   "engine": "model",
+   "sql": "SELECT m.id AS medicine_id,\n       m.name AS medicine_name,\n       COUNT(p.id) AS prescription_count\nFROM prescriptions p\nJOIN medicines m ON p.medicine_id = m.id\nGROUP BY m.id, m.name\nORDER BY prescription_count DESC\nLIMIT 1;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h36",
+   "db": "clinic",
+   "kind": "join",
+   "question": "What is the total quantity prescribed for each medicine form?",
+   "engine": "model",
+   "sql": "SELECT\n  m.form AS medicine_form,\n  SUM(p.quantity) AS total_quantity\nFROM prescriptions p\nJOIN medicines m ON p.medicine_id = m.id\nGROUP BY m.form\nORDER BY m.form;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h37",
+   "db": "clinic",
+   "kind": "join",
+   "question": "How much have patients from Tanta paid in total?",
+   "engine": "model",
+   "sql": "SELECT COALESCE(SUM(p.amount), 0) AS total_paid\nFROM payments p\nJOIN appointments a ON p.appointment_id = a.id\nJOIN patients pt ON a.patient_id = pt.id\nWHERE pt.city = 'Tanta';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h38",
+   "db": "clinic",
+   "kind": "join",
+   "question": "What is the average payment for new visits?",
+   "engine": "model",
+   "sql": "SELECT AVG(p.amount) AS average_payment_new_visits\nFROM appointments a\nJOIN payments p ON a.id = p.appointment_id\nWHERE a.visit_type = 'new';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h39",
+   "db": "clinic",
+   "kind": "join",
+   "question": "How many patients covered by AXA have had a completed appointment?",
+   "engine": "model",
+   "sql": "SELECT COUNT(DISTINCT p.id) AS axa_patients_with_completed_appointments\nFROM patients p\nJOIN appointments a ON p.id = a.patient_id\nWHERE p.insurance_provider = 'AXA'\n  AND a.status = 'completed';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h40",
+   "db": "clinic",
+   "kind": "join",
+   "question": "Which patients have been prescribed insulin?",
+   "engine": "model",
+   "sql": "SELECT DISTINCT\n    p.id AS patient_id,\n    p.full_name AS patient_name,\n    p.gender AS gender,\n    p.city AS city,\n    p.insurance_provider AS insurance_provider\nFROM patients p\nJOIN appointments a ON a.patient_id = p.id\nJOIN prescriptions pr ON pr.appointment_id = a.id\nJOIN medicines m ON m.id = pr.medicine_id\nWHERE m.name = 'insulin';",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "h41",
+   "db": "clinic",
+   "kind": "join",
+   "question": "Which doctors have more than 5 no-shows?",
+   "engine": "model",
+   "sql": "SELECT d.id AS doctor_id,\n       d.full_name AS doctor_name,\n       COUNT(*) AS no_show_count\nFROM appointments a\nJOIN doctors d ON a.doctor_id = d.id\nWHERE a.status = 'no_show'\nGROUP BY d.id, d.full_name\nHAVING COUNT(*) > 5\nORDER BY no_show_count DESC;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h42",
+   "db": "clinic",
+   "kind": "join",
+   "question": "How many appointments did male patients have?",
+   "engine": "model",
+   "sql": "SELECT COUNT(a.id) AS male_appointments_count\nFROM appointments AS a\nJOIN patients AS p ON a.patient_id = p.id\nWHERE p.gender = 'M';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h43",
+   "db": "clinic",
+   "kind": "missing or excluded",
+   "question": "Which patients have never had an appointment?",
+   "engine": "model",
+   "sql": "SELECT p.id AS patient_id,\n       p.full_name AS patient_name\nFROM patients p\nWHERE NOT EXISTS (\n    SELECT 1\n    FROM appointments a\n    WHERE a.patient_id = p.id\n);",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h44",
+   "db": "clinic",
+   "kind": "missing or excluded",
+   "question": "Which medicines have never been prescribed?",
+   "engine": "model",
+   "sql": "SELECT m.id AS medicine_id,\n       m.name AS medicine_name\nFROM medicines m\nWHERE NOT EXISTS (\n    SELECT 1\n    FROM prescriptions p\n    WHERE p.medicine_id = m.id\n);",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h45",
+   "db": "clinic",
+   "kind": "missing or excluded",
+   "question": "How many completed appointments have not been paid for?",
+   "engine": "model",
+   "sql": "SELECT COUNT(a.id) AS completed_unpaid_count\nFROM appointments AS a\nLEFT JOIN payments AS p ON a.id = p.appointment_id\nWHERE a.status = 'completed'\n  AND p.id IS NULL;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h46",
+   "db": "clinic",
+   "kind": "missing or excluded",
+   "question": "Which doctors have no appointments at all?",
+   "engine": "model",
+   "sql": "SELECT d.id AS doctor_id,\n       d.full_name AS doctor_name,\n       d.specialty,\n       d.clinic_code\nFROM doctors d\nLEFT JOIN appointments a ON a.doctor_id = d.id\nWHERE a.id IS NULL;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h47",
+   "db": "clinic",
+   "kind": "missing or excluded",
+   "question": "How many completed appointments ended without any prescription?",
+   "engine": "model",
+   "sql": "SELECT COUNT(a.id) AS completed_without_prescription\nFROM appointments AS a\nLEFT JOIN prescriptions AS p ON a.id = p.appointment_id\nWHERE a.status = 'completed'\n  AND p.id IS NULL;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h48",
+   "db": "clinic",
+   "kind": "multi-step",
+   "question": "What percentage of appointments were cancelled?",
+   "engine": "model",
+   "sql": "SELECT\n    COUNT(*) FILTER (WHERE status = 'cancelled')::numeric / COUNT(*) * 100 AS cancelled_percentage,\n    COUNT(*) FILTER (WHERE status = 'cancelled') AS cancelled_count,\n    COUNT(*) AS total_appointments\nFROM appointments;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h49",
+   "db": "clinic",
+   "kind": "multi-step",
+   "question": "What percentage of appointments are no-shows for each specialty?",
+   "engine": "model",
+   "sql": "SELECT d.specialty AS specialty,\n       COUNT(a.id) AS total_appointments,\n       SUM(CASE WHEN a.status = 'no_show' THEN 1 ELSE 0 END) AS no_show_appointments,\n       ROUND(100.0 * SUM(CASE WHEN a.status = 'no_show' THEN 1 ELSE 0 END) / NULLIF(COUNT(a.id), 0), 2) AS no_show_percentage\nFROM appointments a\nJOIN doctors d ON a.doctor_id = d.id\nGROUP BY d.specialty\nORDER BY d.specialty;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h50",
+   "db": "clinic",
+   "kind": "multi-step",
+   "question": "What share of the money we received was paid in cash, as a percentage?",
+   "engine": "model",
+   "sql": "SELECT (SUM(CASE WHEN method = 'cash' THEN amount ELSE 0 END)::numeric / NULLIF(SUM(amount), 0)) * 100 AS cash_payment_percentage\nFROM payments;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h51",
+   "db": "clinic",
+   "kind": "multi-step",
+   "question": "Which doctors charge more than the average consultation fee?",
+   "engine": "model",
+   "sql": "SELECT d.id AS doctor_id,\n       d.full_name,\n       d.specialty,\n       d.consultation_fee,\n       avg_fees.avg_fee\nFROM doctors d\nCROSS JOIN (SELECT AVG(consultation_fee) AS avg_fee FROM doctors) avg_fees\nWHERE d.consultation_fee > avg_fees.avg_fee;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h52",
+   "db": "clinic",
+   "kind": "multi-step",
+   "question": "Who has the highest consultation fee in each specialty?",
+   "engine": "model",
+   "sql": "SELECT d.specialty,\n       d.full_name AS doctor_name,\n       d.consultation_fee\nFROM (\n    SELECT *,\n           ROW_NUMBER() OVER (PARTITION BY specialty ORDER BY consultation_fee DESC) AS rn\n    FROM doctors\n) AS d\nWHERE d.rn = 1;",
+   "outcome": "rejected",
+   "error": "Wildcard columns are forbidden; select permitted columns explicitly"
+  },
+  {
+   "id": "h53",
+   "db": "clinic",
+   "kind": "multi-step",
+   "question": "On average, how many appointments does a patient have, counting only patients with at least one?",
+   "engine": "model",
+   "sql": "SELECT AVG(appt_count) AS average_appointments_per_patient\nFROM (\n    SELECT patient_id, COUNT(*) AS appt_count\n    FROM appointments\n    GROUP BY patient_id\n) AS per_patient;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h54",
+   "db": "clinic",
+   "kind": "multi-step",
+   "question": "For each doctor, show the number of appointments and the total amount received.",
+   "engine": "model",
+   "sql": "SELECT d.id AS doctor_id,\n       d.full_name AS doctor_name,\n       COALESCE(a.appointment_count, 0) AS appointment_count,\n       COALESCE(p.total_received, 0) AS total_received\nFROM doctors d\nLEFT JOIN (\n    SELECT doctor_id, COUNT(*) AS appointment_count\n    FROM appointments\n    GROUP BY doctor_id\n) a ON d.id = a.doctor_id\nLEFT JOIN (\n    SELECT ap.doctor_id, SUM(p.amount) AS total_received\n    FROM payments p\n    JOIN appointments ap ON p.appointment_id = ap.id\n    GROUP BY ap.doctor_id\n) p ON d.id = p.doctor_id;",
+   "outcome": "rejected",
+   "error": "Unauthorized column: p.amount"
+  },
+  {
+   "id": "h55",
+   "db": "clinic",
+   "kind": "multi-step",
+   "question": "For each city, show the number of patients and the number of appointments.",
+   "engine": "model",
+   "sql": "SELECT\n    p.city AS city,\n    COUNT(DISTINCT p.id) AS patient_count,\n    COUNT(a.id) AS appointment_count\nFROM patients p\nLEFT JOIN appointments a ON a.patient_id = p.id\nGROUP BY p.city\nORDER BY p.city;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h56",
+   "db": "clinic",
+   "kind": "multi-step",
+   "question": "How many patients have seen more than one doctor?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS patient_count\nFROM (\n    SELECT patient_id\n    FROM appointments\n    GROUP BY patient_id\n    HAVING COUNT(DISTINCT doctor_id) > 1\n) AS sub;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h57",
+   "db": "clinic",
+   "kind": "multi-step",
+   "question": "What is the total cost of all prescribed medicines (quantity times unit price)?",
+   "engine": "model",
+   "sql": "SELECT SUM(p.quantity * m.unit_price) AS total_cost\nFROM prescriptions p\nJOIN medicines m ON p.medicine_id = m.id;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h58",
+   "db": "clinic",
+   "kind": "multi-step",
+   "question": "What is the average total medicine cost per prescribed appointment (quantity times unit price)?",
+   "engine": "model",
+   "sql": "SELECT AVG(total_cost) AS avg_total_medicine_cost_per_appointment\nFROM (\n  SELECT p.appointment_id,\n         SUM(p.quantity * m.unit_price) AS total_cost\n  FROM prescriptions p\n  JOIN medicines m ON p.medicine_id = m.id\n  GROUP BY p.appointment_id\n) sub;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h59",
+   "db": "clinic",
+   "kind": "multi-step",
+   "question": "How many patients had an appointment in 2025 but none in 2026?",
+   "engine": "model",
+   "sql": "SELECT COUNT(DISTINCT a2025.patient_id) AS patient_count\nFROM (\n    SELECT DISTINCT patient_id\n    FROM appointments\n    WHERE starts_at >= DATE '2025-01-01'\n      AND starts_at < DATE '2026-01-01'\n) AS a2025\nLEFT JOIN (\n    SELECT DISTINCT patient_id\n    FROM appointments\n    WHERE starts_at >= DATE '2026-01-01'\n      AND starts_at < DATE '2027-01-01'\n) AS a2026\nON a2025.patient_id = a2026.patient_id\nWHERE a2026.patient_id IS NULL;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "h60",
+   "db": "clinic",
+   "kind": "multi-step",
+   "question": "What is the difference between the average fee of cardiology and dermatology doctors?",
+   "engine": "model",
+   "sql": "SELECT\n  AVG(CASE WHEN specialty = 'Cardiology' THEN consultation_fee END) AS avg_cardiology_fee,\n  AVG(CASE WHEN specialty = 'Dermatology' THEN consultation_fee END) AS avg_dermatology_fee,\n  (AVG(CASE WHEN specialty = 'Cardiology' THEN consultation_fee END) -\n   AVG(CASE WHEN specialty = 'Dermatology' THEN consultation_fee END)) AS fee_difference\nFROM doctors\nWHERE specialty IN ('Cardiology', 'Dermatology');",
+   "outcome": "correct",
+   "error": null
+  }
+ ],
+ "finished_at": "2026-12-27T06:27:40+00:00"
+}

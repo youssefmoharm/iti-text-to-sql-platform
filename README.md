@@ -100,17 +100,28 @@ The tests cover auth and refresh, tenant isolation, credential encryption, docum
 
 ## Accuracy
 
-[`evals/`](evals/README.md) asks 100 fixed questions over two sample databases and compares the returned data with known correct answers. Measured on 25 December 2026:
+[`evals/`](evals/README.md) asks fixed questions over sample databases and compares the returned data with known correct answers.
+
+**Held-out questions: 82% before, 93% after showing the model the stored values.** These 60 questions, about a database the platform had not been tested on, were written and committed before that change, and nothing was adjusted because of them. Each version answered them once, with `openai/gpt-oss-120b`, on 26 and 27 December 2026:
+
+| Version | Correct of 60 | 95% interval |
+| --- | ---: | ---: |
+| [Column names only](evals/results/openai-gpt-oss-120b-heldout-before.md) (commit `d72eb89`) | 49 (82%) | 70% to 89% |
+| [Column types and stored values](evals/results/openai-gpt-oss-120b-heldout.md) (commit `f96024c`) | **56 (93%)** | 84% to 97% |
+
+Nine questions went from wrong to right and two from right to wrong. With 60 questions the exact size of the gain is uncertain. Of the four remaining failures, two return the wrong data and two are refused by the SQL validator.
+
+**Original 100 questions.** Measured on 25 December 2026, before the change above. The failures here guided that change, so these questions can no longer give a fair score for it:
 
 | SQL written by | First run | After fixing the bugs it found |
 | --- | ---: | ---: |
-| `openai/gpt-oss-120b` (main model) | [82](evals/results/openai-gpt-oss-120b.md) | [**87**](evals/results/openai-gpt-oss-120b-replay.md) |
+| `openai/gpt-oss-120b` (main model) | [82](evals/results/openai-gpt-oss-120b.md) | [87](evals/results/openai-gpt-oss-120b-replay.md) |
 | `openai/gpt-oss-20b` (backup model) | [79](evals/results/openai-gpt-oss-20b.md) | [84](evals/results/openai-gpt-oss-20b-replay.md) |
 | Rule-based generator (last resort) | | [16](evals/results/rule-based.md) |
 
-The first run used commit `1e8d397`. The second column replays the same model-written SQL through the current code, so it shows the effect of the platform changes, not a second attempt by the model. The 95% interval for 87 is 79 to 92. The questions are this project's own, not a public benchmark, and don't cover documents, follow-up questions or relative dates.
+The first run used commit `1e8d397`. The second column replays the same model-written SQL through the fixed code, so it shows the effect of the platform changes, not a second attempt by the model. The 95% interval for 87 is 79 to 92.
 
-Most remaining mistakes come from the model not seeing the stored values: it guesses that "overdue" means "not paid", or writes `enterprise` for `Enterprise`. Four queries are refused because they group by the masked e-mail column.
+All questions are this project's own, not a public benchmark, and don't cover documents, follow-up questions or relative dates.
 
 ## Hosted demo
 
