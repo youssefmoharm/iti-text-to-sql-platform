@@ -111,3 +111,8 @@ def test_backup_answers_are_not_remembered(provider):
     provider.limited = set()
     core.generate_sql("how many invoices", SCHEMA)
     assert provider.called[-1] == "test/model"
+
+
+def test_raw_line_breaks_in_the_sql_string_are_accepted(model_configured, monkeypatch):
+    monkeypatch.setattr(core.httpx, "post", reply('{"sql": "SELECT COUNT(*)\nFROM invoices"}'))
+    assert core.generate_sql("how many invoices", SCHEMA) == ("SELECT COUNT(*)\nFROM invoices", "model")

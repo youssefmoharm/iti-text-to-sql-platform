@@ -5,6 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 import httpx, psycopg, sqlglot
+from psycopg import sql as sql_text
 from docx import Document
 from openpyxl import load_workbook
 from pypdf import PdfReader
@@ -233,6 +234,57 @@ def execute(c,sql):
                 if result_bytes>settings.sql_max_result_bytes: raise ResultTooLarge("Query result exceeded the configured byte limit")
                 rows.append(row)
     return rows,int((time.perf_counter()-start)*1000)
+MAX_LISTED_VALUES=20; MAX_VALUE_LENGTH=40; VALUE_SAMPLE_ROWS=5000; VALUE_CACHE_SECONDS=600
+_values={}; _values_lock=threading.Lock()
+def _stored_values(c,columns,row_filters):
+    """Return {(table, column): [values]} for columns that hold a short list of repeating values.
+
+    Runs as the connection's read-only role with the user's row filters, on a bounded sample. A column
+    whose values hardly repeat (names, addresses, references) is left out: it identifies records and
+    doesn't help to write a filter."""
+    if not columns: return {}
+    parts=[]
+    for table,column in columns:
+        conditions=[sql_text.SQL("{}={}").format(sql_text.Identifier(k),sql_text.Literal(v)) for k,v in (row_filters.get(table) or {}).items()]
+        where=sql_text.SQL(" AND ").join(conditions or [sql_text.SQL("TRUE")])
+        parts.append(sql_text.SQL("(SELECT {}::text,{}::text,v::text,COUNT(*) FROM (SELECT {} AS v FROM {} WHERE {} LIMIT {}) s WHERE v IS NOT NULL GROUP BY v LIMIT {})").format(
+            sql_text.Literal(table),sql_text.Literal(column),sql_text.Identifier(column),sql_text.Identifier(table),where,sql_text.Literal(VALUE_SAMPLE_ROWS),sql_text.Literal(MAX_LISTED_VALUES+1)))
+    counts={}
+    with psycopg.connect(**pg_kwargs(c)) as conn:
+        conn.read_only=True
+        with conn.cursor() as cur:
+            cur.execute("SET LOCAL statement_timeout = 3000"); cur.execute(sql_text.SQL(" UNION ALL ").join(parts))
+            for table,column,value,count in cur.fetchall(): counts.setdefault((table,column),{})[value]=count
+    return {key:sorted(found) for key,found in counts.items()
+            if len(found)<=MAX_LISTED_VALUES and sum(found.values())>=1.5*len(found) and all(len(v)<=MAX_VALUE_LENGTH for v in found)}
+def describe_schema(c,schema,types,row_filters=None,masks=None,column_rules=None):
+    """Describe the permitted columns to the model: type, limits on use, and stored values where they help.
+
+    Values are read only from columns this user may read, filter and aggregate without a mask."""
+    row_filters,masks,rules=row_filters or {},masks or {},column_rules or {}
+    def limits(table,column):
+        rule=rules.get(table,{}).get(column,{})
+        if column in masks.get(table,{}): return "masked: may only be selected as is, never used in GROUP BY, WHERE, ORDER BY, functions or subqueries"
+        return ", ".join(text for key,text in (("can_filter","cannot be used in WHERE, HAVING or JOIN"),("can_aggregate","cannot be aggregated")) if not rule.get(key,True))
+    columns=[(t,n) for t,names in schema.items() for n in names if types.get(t,{}).get(n) in {"text","character varying","character","USER-DEFINED"} and not limits(t,n) and n not in (row_filters.get(t) or {})]
+    values={}
+    if settings.llm_value_hints:
+        key=json.dumps([c.host,c.port,c.database_name,c.username,columns,row_filters],sort_keys=True,default=str); now=time.monotonic()
+        with _values_lock: cached=_values.get(key)
+        if cached and now-cached[0]<VALUE_CACHE_SECONDS: values=cached[1]
+        else:
+            try: values=_stored_values(c,columns,row_filters)
+            except Exception as e: log.warning("Could not read stored values: %s",e.__class__.__name__)
+            else:
+                with _values_lock:
+                    if len(_values)>=ANSWER_CACHE_SIZE: _values.clear()
+                    _values[key]=(now,values)
+    def describe(table,column):
+        text=types.get(table,{}).get(column,"unknown type"); limit=limits(table,column)
+        if limit: text+=f" ({limit})"
+        if (table,column) in values: text+=", values: "+json.dumps(values[table,column],ensure_ascii=False)
+        return text
+    return {t:{n:describe(t,n) for n in names} for t,names in schema.items()}
 def extract(path:Path,extension:str):
     units=[]
     if extension==".pdf":
@@ -315,13 +367,19 @@ def safe_llm(messages,temperature=0):
 def json_object(value):
     cleaned=value.strip().removeprefix("```json").removesuffix("```").strip(); start=cleaned.find("{"); end=cleaned.rfind("}")
     if start<0 or end<start: raise ValueError("Model did not return a JSON object")
-    return json.loads(cleaned[start:end+1])
-def generate_sql(question,schema):
-    """Return (sql, engine). engine is "model" or "rules"; the rules are used when no model is set up or the call fails."""
+    return json.loads(cleaned[start:end+1],strict=False)  # models often put raw line breaks inside the SQL string
+def generate_sql(question,schema,description=None):
+    """Return (sql, engine). engine is "model" or "rules"; the rules are used when no model is set up or the call fails.
+
+    description is describe_schema's output. Without it the model sees only table and column names."""
     prompt=(f"Return one JSON object with keys sql, explanation, referenced_tables, referenced_columns. SQL must be one PostgreSQL SELECT that uses only the tables and columns below. "
             "Include every value you rank, filter or aggregate by as an output column with a clear alias (for example the count next to the country). "
-            "Do not invent literal values you cannot see in the schema: for a negation such as 'unpaid', prefer status <> 'paid' over guessing a status name. "
-            f"Allowed schema: {json.dumps(schema)}. Question: {question}")
+            "Return one row for each thing the question asks about, and do not group by anything it does not ask for. "
+            "Where a column lists its values, those are the values stored in it: filter with them exactly as spelled there. "
+            "Do not invent literal values you cannot see: for a negation such as 'unpaid', prefer status <> 'paid' over guessing a status name. "
+            "When a question needs totals from two different detail tables, aggregate each one in its own subquery before joining, because joining them first multiplies the rows. "
+            "A timestamp has a time of day, so end a date range with < the day after its last day. "
+            f"Allowed schema: {json.dumps(description or schema,ensure_ascii=False)}. Question: {question}")
     answer=safe_llm([{"role":"system","content":"You generate safe read-only SQL as strict JSON only."},{"role":"user","content":prompt}])
     if answer:
         try:

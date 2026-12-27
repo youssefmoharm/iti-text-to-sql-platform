@@ -191,6 +191,10 @@ def allowed_schema(db,user,cid):
             column_rules[t.table_name]={by_id[x.column_id]:{"can_filter":x.can_filter,"can_aggregate":x.can_aggregate} for x in cp if x.column_id in by_id}
         schema[t.table_name]=[c.column_name for c in cols]
     return schema,filters,masks,column_rules
+def column_types(db,cid):
+    types={}
+    for table,column,kind in db.execute(select(DatabaseTable.table_name,DatabaseColumn.column_name,DatabaseColumn.data_type).join(DatabaseColumn,DatabaseColumn.table_id==DatabaseTable.id).where(DatabaseTable.connection_id==cid)): types.setdefault(table,{})[column]=kind
+    return types
 def mask_rows(rows,masks):
     """masks maps output column names to a mask kind. Matching ignores case, because Postgres
     folds unquoted aliases to lower case while the parsed query keeps the original spelling."""
@@ -218,7 +222,8 @@ def chat_run(body,user,db):
     if intent in {"database","hybrid"}:
         if not cids: raise HTTPException(422,"A database connection is required")
         c=owned(db,DatabaseConnection,cids[0],user); schema,filters,masks,column_rules=allowed_schema(db,user,c.id); raw=""
-        try: raw,sql_engine=generate_sql(body.message,schema); sql_model=answered_by.get() if sql_engine=="model" else None; normalized,tables,output_masks=validate_sql(raw,schema,filters,column_rules=column_rules,masked=masks)
+        description=describe_schema(c,schema,column_types(db,c.id),filters,masks,column_rules) if cfg.llm_base_url and cfg.llm_model else None
+        try: raw,sql_engine=generate_sql(body.message,schema,description); sql_model=answered_by.get() if sql_engine=="model" else None; normalized,tables,output_masks=validate_sql(raw,schema,filters,column_rules=column_rules,masked=masks)
         except Exception as e:
             q=QueryExecution(tenant_id=user.tenant_id,conversation_id=conv.id,connection_id=c.id,generated_sql=raw or "generation_failed",query_type="select",validation_status="rejected",validation_errors=[str(e)[:500]],applied_row_filters=filters,referenced_tables=[],referenced_columns=[],execution_status="blocked"); db.add(q); audit(db,user,"sql.rejected","query_execution",q.id,{"reason":str(e)[:200]}); db.commit(); raise HTTPException(400,"Generated SQL was rejected by security validation")
         q=QueryExecution(tenant_id=user.tenant_id,conversation_id=conv.id,connection_id=c.id,generated_sql=raw,normalized_sql=normalized,query_type="select",validation_status="approved",applied_row_filters=filters,referenced_tables=tables,referenced_columns=[]); db.add(q); db.flush()
