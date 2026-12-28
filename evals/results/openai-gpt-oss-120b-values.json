@@ -1,0 +1,1008 @@
+{
+ "generator": "openai/gpt-oss-120b",
+ "questions": "main",
+ "fingerprint": "706c908425911c32",
+ "results": [
+  {
+   "id": "s01",
+   "db": "sales",
+   "kind": "single table",
+   "question": "How many customers do we have?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS customer_count FROM customers;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s02",
+   "db": "sales",
+   "kind": "single table",
+   "question": "What is the total value of all invoices?",
+   "engine": "model",
+   "sql": "SELECT SUM(invoice_value) AS total_invoice_value FROM invoices;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s03",
+   "db": "sales",
+   "kind": "single table",
+   "question": "What is the average invoice value?",
+   "engine": "model",
+   "sql": "SELECT AVG(invoice_value) AS average_invoice_value\nFROM invoices;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s04",
+   "db": "sales",
+   "kind": "single table",
+   "question": "How many invoices are overdue?",
+   "engine": "model",
+   "sql": "SELECT 'overdue'::text AS status,\n       COUNT(*) AS overdue_invoice_count\nFROM invoices\nWHERE status = 'overdue';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s05",
+   "db": "sales",
+   "kind": "single table",
+   "question": "List the names of our customers in Jordan.",
+   "engine": "model",
+   "sql": "SELECT name, country AS filter_country\nFROM customers\nWHERE country = 'Jordan';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s06",
+   "db": "sales",
+   "kind": "single table",
+   "question": "How many different countries are our customers in?",
+   "engine": "model",
+   "sql": "SELECT COUNT(DISTINCT country) AS country_count\nFROM customers;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s07",
+   "db": "sales",
+   "kind": "single table",
+   "question": "What is the value of our largest single invoice?",
+   "engine": "model",
+   "sql": "SELECT MAX(invoice_value) AS max_invoice_value FROM invoices;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s08",
+   "db": "sales",
+   "kind": "single table",
+   "question": "What is the total value of paid invoices?",
+   "engine": "model",
+   "sql": "SELECT SUM(invoice_value) AS total_paid_invoice_value\nFROM invoices\nWHERE status = 'paid';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s09",
+   "db": "sales",
+   "kind": "single table",
+   "question": "How many orders were cancelled?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS cancelled_orders_count\nFROM orders\nWHERE status = 'cancelled';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s10",
+   "db": "sales",
+   "kind": "single table",
+   "question": "How many customers are in each segment?",
+   "engine": "model",
+   "sql": "SELECT\n  segment AS segment,\n  COUNT(*) AS customer_count\nFROM customers\nGROUP BY segment;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s11",
+   "db": "sales",
+   "kind": "join",
+   "question": "What is the total invoice value by country?",
+   "engine": "model",
+   "sql": "SELECT c.country AS country,\n       SUM(i.invoice_value) AS total_invoice_value\nFROM customers c\nJOIN invoices i\n  ON c.id = i.customer_id\n AND c.tenant_code = i.tenant_code\nGROUP BY c.country\nORDER BY c.country;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s12",
+   "db": "sales",
+   "kind": "single table",
+   "question": "How many invoices are there for each status?",
+   "engine": "model",
+   "sql": "SELECT status AS invoice_status,\n       COUNT(*) AS invoice_count\nFROM invoices\nGROUP BY status;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s13",
+   "db": "sales",
+   "kind": "single table",
+   "question": "What is the average order amount for each order status?",
+   "engine": "model",
+   "sql": "SELECT\n  status AS order_status,\n  AVG(amount) AS average_order_amount\nFROM orders\nGROUP BY status;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s14",
+   "db": "sales",
+   "kind": "join",
+   "question": "Who are our top 5 customers by total invoice value?",
+   "engine": "model",
+   "sql": "SELECT c.id AS customer_id,\n       c.name AS customer_name,\n       c.tenant_code AS tenant_code,\n       SUM(i.invoice_value) AS total_invoice_value\nFROM customers c\nJOIN invoices i\n  ON c.id = i.customer_id\n AND c.tenant_code = i.tenant_code\nGROUP BY c.id, c.name, c.tenant_code\nORDER BY total_invoice_value DESC\nLIMIT 5;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s15",
+   "db": "sales",
+   "kind": "join",
+   "question": "Which customer has the highest total order amount?",
+   "engine": "model",
+   "sql": "SELECT c.id AS customer_id,\n       c.name AS customer_name,\n       SUM(o.amount) AS total_order_amount\nFROM customers c\nJOIN orders o ON c.id = o.customer_id\n               AND c.tenant_code = o.tenant_code\nGROUP BY c.id, c.name\nORDER BY total_order_amount DESC\nLIMIT 1;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s16",
+   "db": "sales",
+   "kind": "dates",
+   "question": "How much did we invoice in 2026?",
+   "engine": "model",
+   "sql": "SELECT SUM(invoice_value) AS total_invoiced_2026\nFROM invoices\nWHERE issued_on >= DATE '2026-01-01'\n  AND issued_on < DATE '2027-01-01';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s17",
+   "db": "sales",
+   "kind": "dates",
+   "question": "How many invoices were issued in October 2026?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS invoice_count\nFROM invoices\nWHERE issued_on >= DATE '2026-10-01'\n  AND issued_on < DATE '2026-11-01';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s18",
+   "db": "sales",
+   "kind": "dates",
+   "question": "Show the total invoice value for each month of 2026.",
+   "engine": "model",
+   "sql": "SELECT date_trunc('month', issued_on) AS month,\n       SUM(invoice_value) AS total_invoice_value\nFROM invoices\nWHERE issued_on >= DATE '2026-01-01'\n  AND issued_on < DATE '2027-01-01'\nGROUP BY month\nORDER BY month;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s19",
+   "db": "sales",
+   "kind": "dates",
+   "question": "How many orders were placed in the first quarter of 2026?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS order_count\nFROM orders\nWHERE ordered_on >= DATE '2026-01-01'\n  AND ordered_on < DATE '2026-04-01';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s20",
+   "db": "sales",
+   "kind": "missing or excluded",
+   "question": "Which customers have never been invoiced?",
+   "engine": "model",
+   "sql": "SELECT\n  c.id AS customer_id,\n  c.name AS customer_name,\n  c.email AS customer_email,\n  c.country AS customer_country,\n  c.segment AS customer_segment\nFROM customers c\nLEFT JOIN invoices i\n  ON c.id = i.customer_id\n  AND c.tenant_code = i.tenant_code\nWHERE i.id IS NULL;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s21",
+   "db": "sales",
+   "kind": "join",
+   "question": "Which customers have at least one overdue invoice?",
+   "engine": "model",
+   "sql": "SELECT DISTINCT c.id AS customer_id,\n                c.name AS customer_name,\n                c.email AS email,\n                c.country AS country,\n                c.segment AS segment\nFROM customers c\nJOIN invoices i ON c.id = i.customer_id\n                 AND c.tenant_code = i.tenant_code\nWHERE i.status = 'overdue';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s22",
+   "db": "sales",
+   "kind": "missing or excluded",
+   "question": "What is the total value of invoices that have not been paid yet?",
+   "engine": "model",
+   "sql": "SELECT SUM(invoice_value) AS total_unpaid_invoice_value\nFROM invoices\nWHERE status <> 'paid';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s23",
+   "db": "sales",
+   "kind": "missing or excluded",
+   "question": "Which customers have been invoiced but never placed an order?",
+   "engine": "model",
+   "sql": "SELECT\n  c.id AS customer_id,\n  c.name AS customer_name,\n  c.email AS customer_email,\n  c.country AS customer_country,\n  c.segment AS customer_segment\nFROM customers c\nWHERE EXISTS (\n  SELECT 1 FROM invoices i WHERE i.customer_id = c.id\n)\nAND NOT EXISTS (\n  SELECT 1 FROM orders o WHERE o.customer_id = c.id\n);",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s24",
+   "db": "sales",
+   "kind": "join",
+   "question": "Which countries have a total invoice value above 30 million?",
+   "engine": "model",
+   "sql": "SELECT c.country,\n       SUM(i.invoice_value) AS total_invoice_value\nFROM customers c\nJOIN invoices i ON c.id = i.customer_id\nWHERE i.invoice_value IS NOT NULL\nGROUP BY c.country\nHAVING SUM(i.invoice_value) > 30000000;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s25",
+   "db": "sales",
+   "kind": "multi-step",
+   "question": "What percentage of our invoices are overdue?",
+   "engine": "model",
+   "sql": "SELECT\n  COUNT(*) FILTER (WHERE status = 'overdue')::numeric AS overdue_count,\n  COUNT(*)::numeric AS total_invoices,\n  (COUNT(*) FILTER (WHERE status = 'overdue')::numeric / COUNT(*)::numeric) * 100 AS overdue_percentage\nFROM invoices;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s26",
+   "db": "sales",
+   "kind": "multi-step",
+   "question": "Which customers have an average invoice value above the overall average invoice value?",
+   "engine": "model",
+   "sql": "SELECT\n  c.id AS customer_id,\n  c.name AS customer_name,\n  ci.avg_invoice_value,\n  oa.overall_avg_invoice_value\nFROM customers c\nJOIN (\n  SELECT customer_id, AVG(invoice_value) AS avg_invoice_value\n  FROM invoices\n  GROUP BY customer_id\n) ci ON c.id = ci.customer_id\nCROSS JOIN (\n  SELECT AVG(invoice_value) AS overall_avg_invoice_value\n  FROM invoices\n) oa\nWHERE ci.avg_invoice_value > oa.overall_avg_invoice_value;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s27",
+   "db": "sales",
+   "kind": "multi-step",
+   "question": "For each country, show the total invoice value and the total order amount.",
+   "engine": "model",
+   "sql": "SELECT\n  c.country AS country,\n  COALESCE(i.total_invoice_value, 0) AS total_invoice_value,\n  COALESCE(o.total_order_amount, 0) AS total_order_amount\nFROM (\n  SELECT DISTINCT country FROM customers\n) c\nLEFT JOIN (\n  SELECT cu.country,\n         SUM(inv.invoice_value) AS total_invoice_value\n  FROM invoices inv\n  JOIN customers cu\n    ON inv.customer_id = cu.id\n   AND inv.tenant_code = cu.tenant_code\n  GROUP BY cu.country\n) i ON c.country = i.country\nLEFT JOIN (\n  SELECT cu.country,\n         SUM(ord.amount) AS total_order_amount\n  FROM orders ord\n  JOIN customers cu\n    ON ord.customer_id = cu.id\n   AND ord.tenant_code = cu.tenant_code\n  GROUP BY cu.country\n) o ON c.country = o.country\nORDER BY c.country;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s28",
+   "db": "sales",
+   "kind": "join",
+   "question": "What is the largest invoice value in each country?",
+   "engine": "model",
+   "sql": "SELECT c.country AS country,\n       MAX(i.invoice_value) AS max_invoice_value\nFROM customers c\nJOIN invoices i\n  ON c.id = i.customer_id\n AND c.tenant_code = i.tenant_code\nGROUP BY c.country;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s29",
+   "db": "sales",
+   "kind": "dates",
+   "question": "When was our most recent invoice issued?",
+   "engine": "model",
+   "sql": "SELECT MAX(issued_on) AS most_recent_invoice_date\nFROM invoices;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s30",
+   "db": "sales",
+   "kind": "single table",
+   "question": "How many enterprise customers do we have in Egypt?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS enterprise_customers_in_egypt\nFROM customers\nWHERE country = 'Egypt' AND segment = 'Enterprise';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s31",
+   "db": "sales",
+   "kind": "join",
+   "question": "What is the total value of paid invoices from mid-market customers?",
+   "engine": "model",
+   "sql": "SELECT SUM(i.invoice_value) AS total_paid_invoice_value,\n       'paid'::text AS status,\n       'Mid-market'::text AS segment\nFROM invoices i\nJOIN customers c ON i.customer_id = c.id\nWHERE i.status = 'paid'\n  AND c.segment = 'Mid-market';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s32",
+   "db": "sales",
+   "kind": "join",
+   "question": "How many overdue invoices are there in each country?",
+   "engine": "model",
+   "sql": "SELECT\n  c.country AS country,\n  COUNT(i.id) AS overdue_invoice_count\nFROM customers c\nJOIN invoices i\n  ON c.id = i.customer_id\n  AND c.tenant_code = i.tenant_code\nWHERE i.status = 'overdue'\nGROUP BY c.country\nORDER BY c.country;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s33",
+   "db": "sales",
+   "kind": "join",
+   "question": "Which customers have more than 10 invoices?",
+   "engine": "model",
+   "sql": "SELECT\n  c.id AS customer_id,\n  c.name AS customer_name,\n  c.tenant_code,\n  c.country,\n  c.segment,\n  COUNT(i.id) AS invoice_count\nFROM customers c\nJOIN invoices i ON i.customer_id = c.id\nGROUP BY c.id, c.name, c.tenant_code, c.country, c.segment\nHAVING COUNT(i.id) > 10\nORDER BY invoice_count DESC;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s34",
+   "db": "sales",
+   "kind": "dates",
+   "question": "Which month of 2026 had the highest total invoice value?",
+   "engine": "model",
+   "sql": "SELECT date_trunc('month', issued_on) AS month,\n       SUM(invoice_value) AS total_invoice_value\nFROM invoices\nWHERE issued_on >= DATE '2026-01-01'\n  AND issued_on < DATE '2027-01-01'\nGROUP BY month\nORDER BY total_invoice_value DESC\nLIMIT 1;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s35",
+   "db": "sales",
+   "kind": "join",
+   "question": "Show the total amount of completed orders by customer segment, from highest to lowest.",
+   "engine": "model",
+   "sql": "SELECT c.segment AS segment,\n       SUM(o.amount) AS total_amount\nFROM orders o\nJOIN customers c ON o.customer_id = c.id\nWHERE o.status = 'completed'\nGROUP BY c.segment\nORDER BY total_amount DESC;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s36",
+   "db": "sales",
+   "kind": "multi-step",
+   "question": "Among customers with at least one invoice, what is the average number of invoices per customer?",
+   "engine": "model",
+   "sql": "SELECT AVG(invoice_cnt) AS avg_invoices_per_customer\nFROM (\n    SELECT i.customer_id, COUNT(*) AS invoice_cnt\n    FROM invoices i\n    JOIN customers c ON c.id = i.customer_id\n    GROUP BY i.customer_id\n) sub;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s37",
+   "db": "sales",
+   "kind": "multi-step",
+   "question": "What percentage of our total invoice value comes from customers in Egypt?",
+   "engine": "model",
+   "sql": "WITH total_all AS (\n  SELECT SUM(invoice_value) AS total_invoice_value\n  FROM invoices\n),\ntotal_egypt AS (\n  SELECT SUM(i.invoice_value) AS egypt_invoice_value\n  FROM invoices i\n  JOIN customers c ON i.customer_id = c.id\n  WHERE c.country = 'Egypt'\n)\nSELECT\n  total_all.total_invoice_value,\n  total_egypt.egypt_invoice_value,\n  (total_egypt.egypt_invoice_value / NULLIF(total_all.total_invoice_value, 0) * 100) AS egypt_invoice_percentage\nFROM total_all\nCROSS JOIN total_egypt;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s38",
+   "db": "sales",
+   "kind": "multi-step",
+   "question": "What is the difference between the total value of paid invoices and the total amount of completed orders?",
+   "engine": "model",
+   "sql": "SELECT\n  pi.total_paid_invoice_value,\n  co.total_completed_order_amount,\n  pi.total_paid_invoice_value - co.total_completed_order_amount AS difference\nFROM (\n  SELECT SUM(invoice_value) AS total_paid_invoice_value\n  FROM invoices\n  WHERE status = 'paid'\n) pi\nCROSS JOIN (\n  SELECT SUM(amount) AS total_completed_order_amount\n  FROM orders\n  WHERE status = 'completed'\n) co;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s39",
+   "db": "sales",
+   "kind": "dates",
+   "question": "How many more invoices did we issue in 2025 than in 2026?",
+   "engine": "model",
+   "sql": "SELECT\n    COUNT(*) FILTER (WHERE issued_on >= DATE '2025-01-01' AND issued_on < DATE '2026-01-01') AS invoices_2025,\n    COUNT(*) FILTER (WHERE issued_on >= DATE '2026-01-01' AND issued_on < DATE '2027-01-01') AS invoices_2026,\n    (COUNT(*) FILTER (WHERE issued_on >= DATE '2025-01-01' AND issued_on < DATE '2026-01-01')\n     - COUNT(*) FILTER (WHERE issued_on >= DATE '2026-01-01' AND issued_on < DATE '2027-01-01')) AS diff_2025_vs_2026\nFROM invoices;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "s40",
+   "db": "sales",
+   "kind": "join",
+   "question": "List pending orders above 500,000 with the customer name and the amount.",
+   "engine": "model",
+   "sql": "SELECT o.id AS order_id,\n       c.name AS customer_name,\n       o.amount AS order_amount,\n       o.status AS order_status\nFROM orders AS o\nJOIN customers AS c ON o.customer_id = c.id\nWHERE o.status = 'pending'\n  AND o.amount > 500000;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c01",
+   "db": "company",
+   "kind": "single table",
+   "question": "How many employees do we have?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS employee_count FROM employees;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c02",
+   "db": "company",
+   "kind": "single table",
+   "question": "What is the average salary?",
+   "engine": "model",
+   "sql": "SELECT AVG(salary) AS average_salary FROM employees;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c03",
+   "db": "company",
+   "kind": "join",
+   "question": "How many employees work in each department?",
+   "engine": "model",
+   "sql": "SELECT d.id AS department_id,\n       d.name AS department_name,\n       COUNT(e.id) AS employee_count\nFROM departments d\nLEFT JOIN employees e ON e.department_id = d.id\nGROUP BY d.id, d.name\nORDER BY d.id;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c04",
+   "db": "company",
+   "kind": "join",
+   "question": "What is the average salary in the Engineering department?",
+   "engine": "model",
+   "sql": "SELECT AVG(e.salary) AS average_salary\nFROM employees e\nJOIN departments d ON e.department_id = d.id\nWHERE d.name = 'Engineering';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c05",
+   "db": "company",
+   "kind": "single table",
+   "question": "Who is the highest paid employee?",
+   "engine": "model",
+   "sql": "SELECT e.full_name AS employee_name,\n       e.salary AS salary\nFROM employees e\nORDER BY e.salary DESC\nLIMIT 1;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c06",
+   "db": "company",
+   "kind": "single table",
+   "question": "List our departments and their budgets, largest budget first.",
+   "engine": "model",
+   "sql": "SELECT d.name AS department_name,\n       d.budget AS department_budget\nFROM departments d\nORDER BY d.budget DESC;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c07",
+   "db": "company",
+   "kind": "join",
+   "question": "Which employees report directly to the Chief Executive?",
+   "engine": "model",
+   "sql": "SELECT e.id AS employee_id,\n       e.full_name AS employee_name,\n       e.job_title AS employee_job_title,\n       e.manager_id AS manager_id,\n       m.full_name AS manager_name,\n       m.job_title AS manager_job_title\nFROM employees e\nJOIN employees m ON e.manager_id = m.id\nWHERE m.job_title = 'Chief Executive';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c08",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "Which employees earn more than their manager?",
+   "engine": "model",
+   "sql": "SELECT\n  e.id AS employee_id,\n  e.full_name AS employee_name,\n  e.salary AS employee_salary,\n  m.id AS manager_id,\n  m.full_name AS manager_name,\n  m.salary AS manager_salary\nFROM employees e\nJOIN employees m ON e.manager_id = m.id\nWHERE e.salary > m.salary;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c09",
+   "db": "company",
+   "kind": "dates",
+   "question": "How many employees were hired in 2024?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS employee_count\nFROM employees\nWHERE hired_on >= DATE '2024-01-01'\n  AND hired_on < DATE '2025-01-01';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c10",
+   "db": "company",
+   "kind": "dates",
+   "question": "Who has been with the company the longest?",
+   "engine": "model",
+   "sql": "SELECT e.full_name AS employee_name,\n       e.hired_on AS hire_date\nFROM employees e\nWHERE e.hired_on = (SELECT MIN(hired_on) FROM employees);",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c11",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "Who is the highest paid employee in each department?",
+   "engine": "model",
+   "sql": "SELECT\n    d.id AS department_id,\n    d.name AS department_name,\n    e.id AS employee_id,\n    e.full_name,\n    e.job_title,\n    e.salary AS highest_salary\nFROM departments d\nJOIN employees e ON e.department_id = d.id\nWHERE e.salary = (\n    SELECT MAX(salary)\n    FROM employees\n    WHERE department_id = d.id\n);",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c12",
+   "db": "company",
+   "kind": "join",
+   "question": "Which departments spend more than 500,000 on salaries in total?",
+   "engine": "model",
+   "sql": "SELECT d.id AS department_id,\n       d.name AS department_name,\n       SUM(e.salary) AS total_salary\nFROM departments d\nJOIN employees e ON e.department_id = d.id\nGROUP BY d.id, d.name\nHAVING SUM(e.salary) > 500000;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c13",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "How many employees earn more than the company average salary?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS employees_above_average\nFROM employees\nWHERE salary > (SELECT AVG(salary) FROM employees);",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c14",
+   "db": "company",
+   "kind": "join",
+   "question": "Which manager has the most direct reports?",
+   "engine": "model",
+   "sql": "WITH report_counts AS (\n    SELECT manager_id,\n           COUNT(*) AS direct_report_count\n    FROM employees\n    WHERE manager_id IS NOT NULL\n    GROUP BY manager_id\n)\nSELECT m.id AS manager_id,\n       m.full_name AS manager_name,\n       rc.direct_report_count\nFROM report_counts rc\nJOIN employees m ON m.id = rc.manager_id\nORDER BY rc.direct_report_count DESC\nLIMIT 1;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c15",
+   "db": "company",
+   "kind": "single table",
+   "question": "How many products are discontinued?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS discontinued_product_count\nFROM products\nWHERE discontinued = true;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c16",
+   "db": "company",
+   "kind": "single table",
+   "question": "What is our most expensive product that is still being sold?",
+   "engine": "model",
+   "sql": "SELECT p.id AS product_id,\n       p.sku,\n       p.name,\n       p.unit_price\nFROM products AS p\nWHERE p.discontinued = FALSE\nORDER BY p.unit_price DESC\nLIMIT 1;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c17",
+   "db": "company",
+   "kind": "join",
+   "question": "How many products do we have in each category?",
+   "engine": "model",
+   "sql": "SELECT c.name AS category_name,\n       COUNT(p.id) AS product_count\nFROM categories c\nLEFT JOIN products p ON p.category_id = c.id\nGROUP BY c.name\nORDER BY c.name;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c18",
+   "db": "company",
+   "kind": "join",
+   "question": "What is the average product price by category?",
+   "engine": "model",
+   "sql": "SELECT c.name AS category_name,\n       AVG(p.unit_price) AS average_price\nFROM products p\nJOIN categories c ON p.category_id = c.id\nGROUP BY c.name\nORDER BY c.name;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c19",
+   "db": "company",
+   "kind": "join",
+   "question": "List the products supplied by German suppliers.",
+   "engine": "model",
+   "sql": "SELECT\n  p.id AS product_id,\n  p.sku,\n  p.name,\n  p.category_id,\n  p.supplier_id,\n  p.unit_price,\n  p.discontinued\nFROM products p\nJOIN suppliers s ON p.supplier_id = s.id\nWHERE s.country = 'Germany';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c20",
+   "db": "company",
+   "kind": "missing or excluded",
+   "question": "Which suppliers don't supply any products?",
+   "engine": "model",
+   "sql": "SELECT s.id AS supplier_id,\n       s.name AS supplier_name\nFROM suppliers s\nLEFT JOIN products p ON p.supplier_id = s.id\nWHERE p.id IS NULL;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c21",
+   "db": "company",
+   "kind": "missing or excluded",
+   "question": "Which products have never been ordered?",
+   "engine": "model",
+   "sql": "SELECT\n    p.id AS product_id,\n    p.sku,\n    p.name AS product_name,\n    p.category_id,\n    p.supplier_id,\n    p.unit_price,\n    p.discontinued\nFROM products p\nLEFT JOIN order_lines ol ON ol.product_id = p.id\nWHERE ol.id IS NULL;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c22",
+   "db": "company",
+   "kind": "join",
+   "question": "How many units do we have in stock in Alexandria?",
+   "engine": "model",
+   "sql": "SELECT SUM(s.quantity) AS total_units_in_stock_alexandria\nFROM stock s\nJOIN warehouses w ON s.warehouse_id = w.id\nWHERE w.city = 'Alexandria';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c23",
+   "db": "company",
+   "kind": "join",
+   "question": "What is the total stock in each warehouse city?",
+   "engine": "model",
+   "sql": "SELECT\n  w.city AS warehouse_city,\n  SUM(s.quantity) AS total_stock\nFROM stock s\nJOIN warehouses w ON s.warehouse_id = w.id\nGROUP BY w.city\nORDER BY w.city;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c24",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "What percentage of its capacity is each warehouse using?",
+   "engine": "model",
+   "sql": "SELECT w.id AS warehouse_id,\n       w.city,\n       w.capacity,\n       COALESCE(s.total_quantity, 0) AS total_quantity,\n       ROUND(COALESCE(s.total_quantity, 0)::numeric / w.capacity * 100, 2) AS usage_percentage\nFROM warehouses w\nLEFT JOIN (\n    SELECT warehouse_id,\n           SUM(quantity) AS total_quantity\n    FROM stock\n    GROUP BY warehouse_id\n) s ON w.id = s.warehouse_id;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c25",
+   "db": "company",
+   "kind": "join",
+   "question": "What is the total value of our stock at current product prices?",
+   "engine": "model",
+   "sql": "SELECT SUM(s.quantity * p.unit_price) AS total_stock_value\nFROM stock s\nJOIN products p ON s.product_id = p.id;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c26",
+   "db": "company",
+   "kind": "join",
+   "question": "Which five products have the most units in stock across all warehouses?",
+   "engine": "model",
+   "sql": "SELECT\n    p.id AS product_id,\n    p.sku AS sku,\n    p.name AS product_name,\n    SUM(s.quantity) AS total_units_in_stock\nFROM stock s\nJOIN products p ON p.id = s.product_id\nGROUP BY p.id, p.sku, p.name\nORDER BY total_units_in_stock DESC\nLIMIT 5;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c27",
+   "db": "company",
+   "kind": "join",
+   "question": "Which discontinued products do we still have in stock?",
+   "engine": "model",
+   "sql": "SELECT\n  p.id AS product_id,\n  p.sku AS product_sku,\n  p.name AS product_name,\n  s.warehouse_id AS warehouse_id,\n  s.quantity AS stock_quantity\nFROM products p\nJOIN stock s ON p.id = s.product_id\nWHERE p.discontinued = true\n  AND s.quantity > 0\nORDER BY p.id;",
+   "outcome": "wrong_result",
+   "error": null
+  },
+  {
+   "id": "c28",
+   "db": "company",
+   "kind": "single table",
+   "question": "How many orders came through each sales channel?",
+   "engine": "model",
+   "sql": "SELECT\n    so.channel AS channel,\n    COUNT(so.id) AS order_count\nFROM sales_orders AS so\nGROUP BY so.channel\nORDER BY so.channel;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c29",
+   "db": "company",
+   "kind": "single table",
+   "question": "How many delivered orders were placed online?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS delivered_online_orders\nFROM sales_orders\nWHERE status = 'delivered'\n  AND channel = 'online';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c30",
+   "db": "company",
+   "kind": "dates",
+   "question": "How many orders were placed on each day of the first week of March 2026 (1 to 7 March)?",
+   "engine": "model",
+   "sql": "SELECT ordered_at::date AS order_date,\n       COUNT(*) AS orders_count\nFROM sales_orders\nWHERE ordered_at >= TIMESTAMP '2026-03-01 00:00:00'\n  AND ordered_at < TIMESTAMP '2026-03-08 00:00:00'\nGROUP BY order_date\nORDER BY order_date;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c31",
+   "db": "company",
+   "kind": "dates",
+   "question": "How many orders did we get between 1 June 2026 and 30 June 2026, including both days?",
+   "engine": "model",
+   "sql": "SELECT COUNT(*) AS order_count\nFROM sales_orders\nWHERE ordered_at >= DATE '2026-06-01'\n  AND ordered_at < DATE '2026-07-01';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c32",
+   "db": "company",
+   "kind": "dates",
+   "question": "Compare the number of orders in 2025 and 2026.",
+   "engine": "model",
+   "sql": "SELECT EXTRACT(YEAR FROM ordered_at) AS year,\n       COUNT(*) AS order_count\nFROM sales_orders\nWHERE ordered_at >= DATE '2025-01-01'\n  AND ordered_at < DATE '2027-01-01'\nGROUP BY year\nORDER BY year;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c33",
+   "db": "company",
+   "kind": "single table",
+   "question": "What is the total sales value after discount?",
+   "engine": "model",
+   "sql": "SELECT SUM(quantity * unit_price * (1 - discount_percent / 100)) AS total_sales_after_discount\nFROM order_lines;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c34",
+   "db": "company",
+   "kind": "join",
+   "question": "What is the total sales value after discount, leaving out cancelled orders?",
+   "engine": "model",
+   "sql": "SELECT SUM(ol.quantity * ol.unit_price * (1 - ol.discount_percent / 100.0)) AS total_sales_value\nFROM order_lines ol\nJOIN sales_orders so ON ol.order_id = so.id\nWHERE so.status <> 'cancelled';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c35",
+   "db": "company",
+   "kind": "join",
+   "question": "Rank the product categories by total units ordered, highest first.",
+   "engine": "model",
+   "sql": "SELECT\n  c.name AS category_name,\n  SUM(ol.quantity) AS total_units,\n  RANK() OVER (ORDER BY SUM(ol.quantity) DESC) AS rank\nFROM order_lines ol\nJOIN products p ON ol.product_id = p.id\nJOIN categories c ON p.category_id = c.id\nGROUP BY c.id, c.name\nORDER BY total_units DESC;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c36",
+   "db": "company",
+   "kind": "join",
+   "question": "Which 3 customers ordered the most units in total?",
+   "engine": "model",
+   "sql": "SELECT so.customer_name AS customer,\n       SUM(ol.quantity) AS total_units\nFROM sales_orders AS so\nJOIN order_lines AS ol ON so.id = ol.order_id\nGROUP BY so.customer_name\nORDER BY total_units DESC\nLIMIT 3;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c37",
+   "db": "company",
+   "kind": "join",
+   "question": "Which salesperson handled the most orders?",
+   "engine": "model",
+   "sql": "SELECT e.full_name AS salesperson_name,\n       COUNT(*) AS order_count\nFROM sales_orders so\nJOIN employees e ON so.employee_id = e.id\nGROUP BY e.full_name\nORDER BY order_count DESC\nLIMIT 1;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c38",
+   "db": "company",
+   "kind": "missing or excluded",
+   "question": "Which employees in the Sales department have never handled an order?",
+   "engine": "model",
+   "sql": "SELECT e.id AS employee_id,\n       e.full_name,\n       e.job_title,\n       d.name AS department_name\nFROM employees e\nJOIN departments d ON e.department_id = d.id\nWHERE d.name = 'Sales'\n  AND NOT EXISTS (SELECT 1 FROM sales_orders so WHERE so.employee_id = e.id);",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c39",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "What is the average number of products (order lines) per order?",
+   "engine": "model",
+   "sql": "SELECT AVG(line_count) AS avg_products_per_order\nFROM (\n    SELECT order_id, COUNT(*) AS line_count\n    FROM order_lines\n    GROUP BY order_id\n) AS sub;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c40",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "What is the average order value after discount?",
+   "engine": "model",
+   "sql": "SELECT AVG(order_total) AS average_order_value_after_discount\nFROM (\n  SELECT ol.order_id,\n         SUM(ol.quantity * ol.unit_price * (1 - ol.discount_percent / 100.0)) AS order_total\n  FROM order_lines AS ol\n  JOIN sales_orders AS so ON ol.order_id = so.id\n  GROUP BY ol.order_id\n) AS per_order;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c41",
+   "db": "company",
+   "kind": "single table",
+   "question": "What is the largest order by total value after discount? Show the order id and its value.",
+   "engine": "model",
+   "sql": "SELECT ol.order_id AS order_id,\n       SUM(ol.quantity * ol.unit_price * (1 - ol.discount_percent / 100)) AS total_value\nFROM order_lines AS ol\nGROUP BY ol.order_id\nORDER BY total_value DESC\nLIMIT 1;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c42",
+   "db": "company",
+   "kind": "single table",
+   "question": "How many returns were there for each reason?",
+   "engine": "model",
+   "sql": "SELECT\n    reason,\n    COUNT(*) AS return_count\nFROM returns\nGROUP BY reason\nORDER BY reason;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c43",
+   "db": "company",
+   "kind": "single table",
+   "question": "How much have we refunded in total?",
+   "engine": "model",
+   "sql": "SELECT SUM(refund_amount) AS total_refunded FROM returns;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c44",
+   "db": "company",
+   "kind": "dates",
+   "question": "How much did we refund in 2026 for damaged items?",
+   "engine": "model",
+   "sql": "SELECT SUM(refund_amount) AS total_refund,\n       reason AS refund_reason,\n       EXTRACT(YEAR FROM returned_on)::int AS refund_year\nFROM returns\nWHERE reason = 'damaged'\n  AND returned_on >= DATE '2026-01-01'\n  AND returned_on < DATE '2027-01-01';",
+   "outcome": "sql_error",
+   "error": "column \"returns.reason\" must appear in the GROUP BY clause or be used in an aggregate function\nLINE 1: SELECT SUM(refund_amount) AS total_refund, reason AS refund_...\n                                                   ^"
+  },
+  {
+   "id": "c45",
+   "db": "company",
+   "kind": "join",
+   "question": "What is the total refund amount by product category?",
+   "engine": "model",
+   "sql": "SELECT\n  c.name AS category_name,\n  SUM(r.refund_amount) AS total_refund_amount\nFROM returns r\nJOIN order_lines ol ON r.order_line_id = ol.id\nJOIN products p ON ol.product_id = p.id\nJOIN categories c ON p.category_id = c.id\nGROUP BY c.name\nORDER BY total_refund_amount DESC;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c46",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "What percentage of order lines were returned?",
+   "engine": "model",
+   "sql": "SELECT\n    returned_cnt,\n    total_cnt,\n    (returned_cnt::numeric * 100.0 / total_cnt) AS return_percentage\nFROM (\n    SELECT COUNT(*) AS total_cnt FROM order_lines\n) AS total\nCROSS JOIN (\n    SELECT COUNT(*) AS returned_cnt FROM returns\n) AS ret;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c47",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "What percentage of all orders were cancelled?",
+   "engine": "model",
+   "sql": "SELECT\n  COUNT(*) FILTER (WHERE status = 'cancelled') AS cancelled_count,\n  COUNT(*) AS total_orders,\n  (COUNT(*) FILTER (WHERE status = 'cancelled')::numeric / COUNT(*) * 100) AS cancelled_percentage\nFROM sales_orders;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c48",
+   "db": "company",
+   "kind": "join",
+   "question": "What is the best-selling product by units in the Kitchen category?",
+   "engine": "model",
+   "sql": "SELECT p.id AS product_id,\n       p.name AS product_name,\n       c.name AS category_name,\n       SUM(ol.quantity) AS total_units\nFROM products p\nJOIN categories c ON p.category_id = c.id\nJOIN order_lines ol ON ol.product_id = p.id\nWHERE c.name = 'Kitchen'\nGROUP BY p.id, p.name, c.name\nORDER BY total_units DESC\nLIMIT 1;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c49",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "What is the best-selling product by units in each category?",
+   "engine": "model",
+   "sql": "SELECT DISTINCT ON (c.id)\n  c.id AS category_id,\n  c.name AS category_name,\n  p.id AS product_id,\n  p.name AS product_name,\n  ps.total_units AS units_sold\nFROM (\n  SELECT product_id, SUM(quantity) AS total_units\n  FROM order_lines\n  GROUP BY product_id\n) ps\nJOIN products p ON p.id = ps.product_id\nJOIN categories c ON c.id = p.category_id\nORDER BY c.id, ps.total_units DESC;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c50",
+   "db": "company",
+   "kind": "join",
+   "question": "Which suppliers supply products in more than 3 different categories?",
+   "engine": "model",
+   "sql": "SELECT s.id AS supplier_id,\n       s.name AS supplier_name,\n       COUNT(DISTINCT p.category_id) AS category_count\nFROM suppliers s\nJOIN products p ON p.supplier_id = s.id\nGROUP BY s.id, s.name\nHAVING COUNT(DISTINCT p.category_id) > 3\nORDER BY s.name;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c51",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "Which products cost more than the average price of their own category?",
+   "engine": "model",
+   "sql": "SELECT\n    p.id AS product_id,\n    p.sku AS product_sku,\n    p.name AS product_name,\n    p.unit_price AS product_price,\n    p.category_id AS category_id,\n    c.name AS category_name,\n    cp.avg_category_price\nFROM products p\nJOIN categories c ON p.category_id = c.id\nJOIN (\n    SELECT category_id, AVG(unit_price) AS avg_category_price\n    FROM products\n    GROUP BY category_id\n) cp ON p.category_id = cp.category_id\nWHERE p.unit_price > cp.avg_category_price;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c52",
+   "db": "company",
+   "kind": "join",
+   "question": "How many products do we buy from each supplier country?",
+   "engine": "model",
+   "sql": "SELECT s.country AS country,\n       COUNT(p.id) AS product_count\nFROM products p\nJOIN suppliers s ON p.supplier_id = s.id\nGROUP BY s.country\nORDER BY s.country;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c53",
+   "db": "company",
+   "kind": "single table",
+   "question": "Which products cost between 100 and 150?",
+   "engine": "model",
+   "sql": "SELECT p.id,\n       p.sku,\n       p.name,\n       p.unit_price,\n       100 AS lower_bound,\n       150 AS upper_bound\nFROM products AS p\nWHERE p.unit_price BETWEEN 100 AND 150;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c54",
+   "db": "company",
+   "kind": "single table",
+   "question": "Find all products with \"lamp\" in the name.",
+   "engine": "model",
+   "sql": "SELECT\n  id,\n  sku,\n  name,\n  category_id,\n  supplier_id,\n  unit_price,\n  discontinued\nFROM products\nWHERE name ILIKE '%lamp%';",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c55",
+   "db": "company",
+   "kind": "missing or excluded",
+   "question": "Which products are not stocked in the Cairo warehouse at all?",
+   "engine": "model",
+   "sql": "SELECT p.id AS product_id,\n       p.name AS product_name\nFROM products p\nLEFT JOIN stock s\n       ON s.product_id = p.id\n      AND s.warehouse_id = (SELECT id FROM warehouses WHERE city = 'Cairo')\nWHERE s.quantity IS NULL OR s.quantity = 0;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c56",
+   "db": "company",
+   "kind": "dates",
+   "question": "What was the total sales value after discount for each quarter of 2025?",
+   "engine": "model",
+   "sql": "SELECT\n  EXTRACT(QUARTER FROM so.ordered_at) AS quarter,\n  SUM(ol.quantity * ol.unit_price * (1 - ol.discount_percent / 100.0)) AS total_sales_value\nFROM sales_orders AS so\nJOIN order_lines AS ol ON ol.order_id = so.id\nWHERE so.ordered_at >= DATE '2025-01-01'\n  AND so.ordered_at < DATE '2026-01-01'\nGROUP BY EXTRACT(QUARTER FROM so.ordered_at)\nORDER BY quarter;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c57",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "What is the median salary?",
+   "engine": "model",
+   "sql": "SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY salary) AS median_salary\nFROM employees;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c58",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "What is the second highest salary in the company?",
+   "engine": "model",
+   "sql": "SELECT MAX(salary) AS second_highest_salary\nFROM employees\nWHERE salary < (SELECT MAX(salary) FROM employees);",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c59",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "How many products were ordered in January 2026 but not in February 2026?",
+   "engine": "model",
+   "sql": "SELECT COUNT(DISTINCT jan.product_id) AS products_ordered_jan_not_feb\nFROM (\n    SELECT ol.product_id\n    FROM order_lines ol\n    JOIN sales_orders so ON ol.order_id = so.id\n    WHERE so.ordered_at >= DATE '2026-01-01'\n      AND so.ordered_at < DATE '2026-02-01'\n) jan\nLEFT JOIN (\n    SELECT DISTINCT ol.product_id\n    FROM order_lines ol\n    JOIN sales_orders so ON ol.order_id = so.id\n    WHERE so.ordered_at >= DATE '2026-02-01'\n      AND so.ordered_at < DATE '2026-03-01'\n) feb ON jan.product_id = feb.product_id\nWHERE feb.product_id IS NULL;",
+   "outcome": "correct",
+   "error": null
+  },
+  {
+   "id": "c60",
+   "db": "company",
+   "kind": "multi-step",
+   "question": "Show the number of orders and the average discount percent of their order lines for each sales channel.",
+   "engine": "model",
+   "sql": "SELECT\n    so.channel AS channel,\n    COUNT(DISTINCT so.id) AS order_count,\n    AVG(ol.discount_percent) AS avg_discount_percent\nFROM sales_orders AS so\nLEFT JOIN order_lines AS ol ON ol.order_id = so.id\nGROUP BY so.channel\nORDER BY so.channel;",
+   "outcome": "correct",
+   "error": null
+  }
+ ],
+ "finished_at": "2026-12-28T14:53:52+00:00"
+}

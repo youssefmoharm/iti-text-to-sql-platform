@@ -111,15 +111,15 @@ The tests cover auth and refresh, tenant isolation, credential encryption, docum
 
 Nine questions went from wrong to right and two from right to wrong. With 60 questions the exact size of the gain is uncertain. Of the four remaining failures, two return the wrong data and two are refused by the SQL validator.
 
-**Original 100 questions.** Measured on 25 December 2026, before the change above. The failures here guided that change, so these questions can no longer give a fair score for it:
+**Original 100 questions.** The first two columns were measured on 25 December 2026. Their failures guided the stored-values change, so the last column, run on 28 December 2026, shows that those mistakes are fixed. It is not a fair estimate for new questions; use the held-out score for that:
 
-| SQL written by | First run | After fixing the bugs it found |
-| --- | ---: | ---: |
-| `openai/gpt-oss-120b` (main model) | [82](evals/results/openai-gpt-oss-120b.md) | [87](evals/results/openai-gpt-oss-120b-replay.md) |
-| `openai/gpt-oss-20b` (backup model) | [79](evals/results/openai-gpt-oss-20b.md) | [84](evals/results/openai-gpt-oss-20b-replay.md) |
-| Rule-based generator (last resort) | | [16](evals/results/rule-based.md) |
+| SQL written by | First run | After fixing the bugs it found | With stored values |
+| --- | ---: | ---: | ---: |
+| `openai/gpt-oss-120b` (main model) | [82](evals/results/openai-gpt-oss-120b.md) | [87](evals/results/openai-gpt-oss-120b-replay.md) | [98](evals/results/openai-gpt-oss-120b-values.md) |
+| `openai/gpt-oss-20b` (backup model) | [79](evals/results/openai-gpt-oss-20b.md) | [84](evals/results/openai-gpt-oss-20b-replay.md) | not run |
+| Rule-based generator (last resort) | | [16](evals/results/rule-based.md) | |
 
-The first run used commit `1e8d397`. The second column replays the same model-written SQL through the fixed code, so it shows the effect of the platform changes, not a second attempt by the model. The 95% interval for 87 is 79 to 92.
+The first run used commit `1e8d397`. The second column replays the same model-written SQL through the fixed code, so it shows the effect of the platform changes, not a second attempt by the model. The third is a new run of the model at commit `f96024c`. The 95% interval for 87 is 79 to 92.
 
 All questions are this project's own, not a public benchmark, and don't cover documents, follow-up questions or relative dates.
 
